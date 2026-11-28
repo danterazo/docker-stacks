@@ -152,10 +152,23 @@ dynamic-price entity for a time-varying plan.
 
 The current Energy dashboard connection, **Tracked Smart Plug Usage**, uses
 `sensor.tracked_devices_total_energy` to sum the eight tracked plugs. It is a
-monitored-device subtotal, not whole-apartment grid consumption. Its fixed
-price is $0.176243/kWh from the 2026-11-13 statement: $126.19 divided by
-716 kWh. That all-in rate includes the statement's fixed charges, rate riders,
-taxes and fees, so update it when a later bill changes the effective cost.
+monitored-device subtotal, not whole-apartment grid consumption. The
+`sensor.xcel_all_in_electricity_rate` current-price entity calculates the
+effective rate from the 2026-11-13 statement: $126.19 divided by 716 kWh,
+or $0.176243/kWh. Its attributes retain the billed components:
+
+- winter energy charge: $0.113640/kWh;
+- fuel cost charge: $0.006927/kWh;
+- sales true-up: $0.000410/kWh;
+- fixed and rider charges: $23.08;
+- taxes and fees: $16.49.
+
+Home Assistant accepts one effective per-kWh rate for this grid source. The
+bill's flat Residential Service plan has no on- or off-peak periods, and the
+configured energy source is only a device subtotal, so the all-in average is
+used instead of assigning the apartment's full daily fixed charges to the
+tracked plugs. Update the bill values in the reference configuration when a
+later statement changes the effective cost.
 
 Official starting points:
 

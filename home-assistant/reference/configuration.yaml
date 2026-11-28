@@ -106,3 +106,21 @@ template:
         state_class: total_increasing
         unit_of_measurement: kWh
         icon: mdi:meter-electric
+      - name: Xcel All-In Electricity Rate
+        unique_id: xcel_all_in_electricity_rate
+        state: >
+          {{ (126.19 / 716) | round(6) }}
+        attributes:
+          rate_basis: all_in_average
+          statement_date: "2026-11-13"
+          billing_days: 29
+          billed_kwh: 716
+          bill_total_usd: 126.19
+          energy_charge_winter_usd_per_kwh: 0.113640
+          fuel_cost_charge_usd_per_kwh: 0.006927
+          sales_true_up_usd_per_kwh: 0.000410
+          variable_charges_usd_per_kwh: 0.120977
+          fixed_and_rider_charges_usd: 23.08
+          taxes_and_fees_usd: 16.49
+        unit_of_measurement: USD/kWh
+        icon: mdi:currency-usd
