@@ -71,8 +71,15 @@ fix-shell:
 		| xargs -0 -r shfmt -w -i 0
 
 deps:
+	git -c merge.autostash=false pull --ff-only --no-rebase
 	uv lock --upgrade
 	uv sync --locked
+	@if git diff --quiet HEAD -- uv.lock; then \
+		echo "No dependency changes to commit."; \
+	else \
+		git commit --only -m "Update dependencies" -- uv.lock; \
+	fi
+	git push
 
 clean:
 	find . -type f ! -path './.git/*' \
