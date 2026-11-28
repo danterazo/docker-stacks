@@ -150,6 +150,13 @@ web-page rate can materially misstate the cost. Once confirmed, configure
 the Energy dashboard with a fixed price for a flat plan or a scheduled
 dynamic-price entity for a time-varying plan.
 
+The current Energy dashboard connection, **Tracked smart-plug usage**, uses
+`sensor.tracked_devices_total_energy` to sum the eight tracked plugs. It is a
+monitored-device subtotal, not whole-apartment grid consumption. Its fixed
+price is $0.176243/kWh from the 2026-11-13 statement: $126.19 divided by
+716 kWh. That all-in rate includes the statement's fixed charges, rate riders,
+taxes and fees, so update it when a later bill changes the effective cost.
+
 Official starting points:
 
 - [Xcel Minnesota rate books](https://www.xcelenergy.com/company/rates_and_regulations/rates/rate_books)

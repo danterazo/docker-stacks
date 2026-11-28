@@ -59,3 +59,50 @@ template:
         state_class: measurement
         unit_of_measurement: W
         icon: mdi:server-network
+      - name: Tracked Devices Total Energy
+        unique_id: tracked_devices_total_energy
+        state: >
+          {% set values = [
+            'sensor.bedroom_desk_lamp_energy',
+            'sensor.server_rack_kex_energy',
+            'sensor.server_rack_kveikur_energy',
+            'sensor.server_rack_ovedur_energy',
+            'sensor.living_room_nerdqaxe_energy_2',
+            'sensor.living_room_vardeldur_energy',
+            'sensor.server_rack_xfinity_xb10_energy',
+            'sensor.bedroom_lights_energy'
+          ]
+            | map('states')
+            | map('float', 0)
+            | list %}
+          {{ values | sum | round(3) }}
+        availability: >
+          {{ [
+            'sensor.bedroom_desk_lamp_energy',
+            'sensor.server_rack_kex_energy',
+            'sensor.server_rack_kveikur_energy',
+            'sensor.server_rack_ovedur_energy',
+            'sensor.living_room_nerdqaxe_energy_2',
+            'sensor.living_room_vardeldur_energy',
+            'sensor.server_rack_xfinity_xb10_energy',
+            'sensor.bedroom_lights_energy'
+          ]
+            | select('has_value')
+            | list
+            | count == 8 }}
+        attributes:
+          member_entities: >
+            {{ [
+              'sensor.bedroom_desk_lamp_energy',
+              'sensor.server_rack_kex_energy',
+              'sensor.server_rack_kveikur_energy',
+              'sensor.server_rack_ovedur_energy',
+              'sensor.living_room_nerdqaxe_energy_2',
+              'sensor.living_room_vardeldur_energy',
+              'sensor.server_rack_xfinity_xb10_energy',
+              'sensor.bedroom_lights_energy'
+            ] }}
+        device_class: energy
+        state_class: total_increasing
+        unit_of_measurement: kWh
+        icon: mdi:meter-electric
