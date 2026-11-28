@@ -2,6 +2,18 @@
 	# global options: set admin email and acme provider
 	email admin.s91sr@samskeyti.net
 	acme_ca https://acme.zerossl.com/v2/DV90
+
+	# preserve client addresses forwarded by Tailscale Services
+	servers {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 2s
+				allow 172.18.0.1/32
+				fallback_policy ignore
+			}
+			tls
+		}
+	}
 }
 
 # imports
