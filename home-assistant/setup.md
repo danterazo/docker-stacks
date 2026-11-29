@@ -176,6 +176,27 @@ Official starting points:
 - [Xcel customer data access](https://mn.my.xcelenergy.com/s/privacy/data-access)
 - [Home Assistant Opower support](https://www.home-assistant.io/integrations/opower/)
 
+## Energy Insights
+
+The built-in **Energy > Now** view uses
+`sensor.tracked_devices_total_power` for the grid power source. Its
+**Current power flow** card splits the live total between the tracked devices
+and their areas.
+
+The **Energy Insights** dashboard at `/energy-insights/live-cost` contains
+the aggregate wattage and Xcel rate, current hourly cost, 24-hour and 30-day
+projections, per-device power and hourly-cost rows, and 24-hour power and cost
+history charts. The first row uses two columns; subsequent cards span the
+available width.
+
+The dashboard cards consume Home Assistant state updates directly without
+browser polling. KP125M Matter power entities are subscription-driven and
+normally report every 10 seconds; because their reports are staggered, the
+derived tracked total currently changes about every 1-2 seconds. Forcing
+one-second `homeassistant.update_entity` calls does not make Matter refresh
+faster because those entities do not support polling. The displayed device
+values are therefore limited by the plugs' report cadence, not the dashboard.
+
 ## Model Context Protocol
 
 Home Assistant's **Model Context Protocol** integration is enabled for

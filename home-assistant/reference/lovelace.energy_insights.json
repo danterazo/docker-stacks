@@ -1,0 +1,204 @@
+{
+	"version": 1,
+	"minor_version": 1,
+	"key": "lovelace.energy_insights",
+	"data": {
+		"config": {
+			"title": "Energy Insights",
+			"views": [
+				{
+					"title": "Live & Cost",
+					"path": "live-cost",
+					"icon": "mdi:chart-line",
+					"type": "panel",
+					"cards": [
+						{
+							"type": "vertical-stack",
+							"cards": [
+								{
+									"type": "horizontal-stack",
+									"cards": [
+										{
+											"type": "entities",
+											"title": "Current Load",
+											"show_header_toggle": false,
+											"entities": [
+												{
+													"entity": "sensor.tracked_devices_total_power",
+													"name": "Tracked Smart Plugs",
+													"icon": "mdi:lightning-bolt"
+												},
+												{
+													"entity": "sensor.xcel_all_in_electricity_rate",
+													"name": "All-In Rate",
+													"icon": "mdi:currency-usd"
+												},
+												{
+													"entity": "sensor.tracked_devices_hourly_cost",
+													"name": "Current Cost per Hour",
+													"icon": "mdi:cash-clock"
+												}
+											]
+										},
+										{
+											"type": "entities",
+											"title": "Cost at Current Load",
+											"show_header_toggle": false,
+											"entities": [
+												{
+													"entity": "sensor.tracked_devices_daily_cost_estimate",
+													"name": "24-Hour Estimate",
+													"icon": "mdi:calendar-today"
+												},
+												{
+													"entity": "sensor.tracked_devices_monthly_cost_estimate",
+													"name": "30-Day Estimate",
+													"icon": "mdi:calendar-month"
+												},
+												{
+													"entity": "sensor.tracked_devices_total_energy_cost",
+													"name": "Accumulated Tracked Cost",
+													"icon": "mdi:cash-multiple"
+												}
+											]
+										}
+									]
+								},
+								{
+									"type": "entities",
+									"title": "Current Power by Device",
+									"show_header_toggle": false,
+									"entities": [
+										{
+											"entity": "sensor.bedroom_desk_lamp_power",
+											"name": "Desk Lamp",
+											"icon": "mdi:lamp"
+										},
+										{
+											"entity": "sensor.server_rack_kex_power",
+											"name": "Kex",
+											"icon": "mdi:server"
+										},
+										{
+											"entity": "sensor.server_rack_kveikur_power",
+											"name": "Kveikur",
+											"icon": "mdi:server"
+										},
+										{
+											"entity": "sensor.server_rack_ovedur_power",
+											"name": "Óveður",
+											"icon": "mdi:server"
+										},
+										{
+											"entity": "sensor.living_room_nerdqaxe_power_2",
+											"name": "NerdQAxe++",
+											"icon": "mdi:bitcoin"
+										},
+										{
+											"entity": "sensor.living_room_vardeldur_power",
+											"name": "Varðeldur",
+											"icon": "mdi:printer-3d"
+										},
+										{
+											"entity": "sensor.server_rack_xfinity_xb10_power",
+											"name": "Xfinity XB10",
+											"icon": "mdi:router-wireless"
+										},
+										{
+											"entity": "sensor.bedroom_lights_power",
+											"name": "Lights",
+											"icon": "mdi:lightbulb-group"
+										}
+									]
+								},
+								{
+									"type": "entities",
+									"title": "Estimated Cost per Hour by Device",
+									"show_header_toggle": false,
+									"entities": [
+										{
+											"entity": "sensor.desk_lamp_hourly_cost",
+											"name": "Desk Lamp",
+											"icon": "mdi:lamp"
+										},
+										{
+											"entity": "sensor.kex_hourly_cost",
+											"name": "Kex",
+											"icon": "mdi:server"
+										},
+										{
+											"entity": "sensor.kveikur_hourly_cost",
+											"name": "Kveikur",
+											"icon": "mdi:server"
+										},
+										{
+											"entity": "sensor.ovedur_hourly_cost",
+											"name": "Óveður",
+											"icon": "mdi:server"
+										},
+										{
+											"entity": "sensor.nerdqaxe_hourly_cost",
+											"name": "NerdQAxe++",
+											"icon": "mdi:bitcoin"
+										},
+										{
+											"entity": "sensor.vardeldur_hourly_cost",
+											"name": "Varðeldur",
+											"icon": "mdi:printer-3d"
+										},
+										{
+											"entity": "sensor.xfinity_xb10_hourly_cost",
+											"name": "Xfinity XB10",
+											"icon": "mdi:router-wireless"
+										},
+										{
+											"entity": "sensor.lights_hourly_cost",
+											"name": "Lights",
+											"icon": "mdi:lightbulb-group"
+										}
+									]
+								},
+								{
+									"type": "history-graph",
+									"title": "Power over 24 Hours",
+									"hours_to_show": 24,
+									"entities": [
+										"sensor.tracked_devices_total_power",
+										"sensor.bedroom_desk_lamp_power",
+										"sensor.server_rack_kex_power",
+										"sensor.server_rack_kveikur_power",
+										"sensor.server_rack_ovedur_power",
+										"sensor.living_room_nerdqaxe_power_2",
+										"sensor.living_room_vardeldur_power",
+										"sensor.server_rack_xfinity_xb10_power",
+										"sensor.bedroom_lights_power"
+									]
+								},
+								{
+									"type": "history-graph",
+									"title": "Estimated Cost per Hour over 24 Hours",
+									"hours_to_show": 24,
+									"entities": [
+										"sensor.tracked_devices_hourly_cost",
+										"sensor.desk_lamp_hourly_cost",
+										"sensor.kex_hourly_cost",
+										"sensor.kveikur_hourly_cost",
+										"sensor.ovedur_hourly_cost",
+										"sensor.nerdqaxe_hourly_cost",
+										"sensor.vardeldur_hourly_cost",
+										"sensor.xfinity_xb10_hourly_cost",
+										"sensor.lights_hourly_cost"
+									]
+								},
+								{
+									"type": "markdown",
+									"content": "Use the built-in **Energy → Now** tab for the live Sankey-style flow split. Home Assistant updates these cards immediately through its event stream; the KP125M Matter plugs currently report new measurements about every 10-23 seconds, which is the effective update limit even if a dashboard samples every second."
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	}
+}

@@ -59,6 +59,53 @@ template:
         state_class: measurement
         unit_of_measurement: W
         icon: mdi:server-network
+      - name: Tracked Devices Total Power
+        unique_id: tracked_devices_total_power
+        state: >
+          {% set values = [
+            'sensor.bedroom_desk_lamp_power',
+            'sensor.server_rack_kex_power',
+            'sensor.server_rack_kveikur_power',
+            'sensor.server_rack_ovedur_power',
+            'sensor.living_room_nerdqaxe_power_2',
+            'sensor.living_room_vardeldur_power',
+            'sensor.server_rack_xfinity_xb10_power',
+            'sensor.bedroom_lights_power'
+          ]
+            | map('states')
+            | map('float', 0)
+            | list %}
+          {{ values | sum | round(3) }}
+        availability: >
+          {{ [
+            'sensor.bedroom_desk_lamp_power',
+            'sensor.server_rack_kex_power',
+            'sensor.server_rack_kveikur_power',
+            'sensor.server_rack_ovedur_power',
+            'sensor.living_room_nerdqaxe_power_2',
+            'sensor.living_room_vardeldur_power',
+            'sensor.server_rack_xfinity_xb10_power',
+            'sensor.bedroom_lights_power',
+          ]
+            | select('has_value')
+            | list
+            | count == 8 }}
+        attributes:
+          member_entities: >
+            {{ [
+              'sensor.bedroom_desk_lamp_power',
+              'sensor.server_rack_kex_power',
+              'sensor.server_rack_kveikur_power',
+              'sensor.server_rack_ovedur_power',
+              'sensor.living_room_nerdqaxe_power_2',
+              'sensor.living_room_vardeldur_power',
+              'sensor.server_rack_xfinity_xb10_power',
+              'sensor.bedroom_lights_power'
+            ] }}
+        device_class: power
+        state_class: measurement
+        unit_of_measurement: W
+        icon: mdi:lightning-bolt
       - name: Tracked Devices Total Energy
         unique_id: tracked_devices_total_energy
         state: >
@@ -124,3 +171,161 @@ template:
           taxes_and_fees_usd: 16.49
         unit_of_measurement: USD/kWh
         icon: mdi:currency-usd
+      - name: Tracked Devices Hourly Cost
+        unique_id: tracked_devices_hourly_cost
+        state: >
+          {{ (
+            states('sensor.tracked_devices_total_power') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.tracked_devices_total_power')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        attributes:
+          source_power_entity: sensor.tracked_devices_total_power
+          source_rate_entity: sensor.xcel_all_in_electricity_rate
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash-fast
+      - name: Tracked Devices Daily Cost Estimate
+        unique_id: tracked_devices_daily_cost_estimate
+        state: >
+          {{ (
+            states('sensor.tracked_devices_hourly_cost') | float(0)
+            * 24
+          ) | round(3) }}
+        availability: >
+          {{ has_value('sensor.tracked_devices_hourly_cost') }}
+        attributes:
+          projection_hours: 24
+        state_class: measurement
+        unit_of_measurement: USD/day
+        icon: mdi:calendar-today
+      - name: Tracked Devices Monthly Cost Estimate
+        unique_id: tracked_devices_monthly_cost_estimate
+        state: >
+          {{ (
+            states('sensor.tracked_devices_hourly_cost') | float(0)
+            * 24
+            * 30
+          ) | round(2) }}
+        availability: >
+          {{ has_value('sensor.tracked_devices_hourly_cost') }}
+        attributes:
+          projection_days: 30
+        state_class: measurement
+        unit_of_measurement: USD/month
+        icon: mdi:calendar-month
+      - name: Desk Lamp Hourly Cost
+        unique_id: desk_lamp_hourly_cost
+        state: >
+          {{ (
+            states('sensor.bedroom_desk_lamp_power') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.bedroom_desk_lamp_power')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash
+      - name: Kex Hourly Cost
+        unique_id: kex_hourly_cost
+        state: >
+          {{ (
+            states('sensor.server_rack_kex_power') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.server_rack_kex_power')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash
+      - name: Kveikur Hourly Cost
+        unique_id: kveikur_hourly_cost
+        state: >
+          {{ (
+            states('sensor.server_rack_kveikur_power') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.server_rack_kveikur_power')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash
+      - name: Óveður Hourly Cost
+        unique_id: ovedur_hourly_cost
+        state: >
+          {{ (
+            states('sensor.server_rack_ovedur_power') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.server_rack_ovedur_power')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash
+      - name: NerdQAxe++ Hourly Cost
+        unique_id: nerdqaxe_hourly_cost
+        state: >
+          {{ (
+            states('sensor.living_room_nerdqaxe_power_2') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.living_room_nerdqaxe_power_2')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash
+      - name: Varðeldur Hourly Cost
+        unique_id: vardeldur_hourly_cost
+        state: >
+          {{ (
+            states('sensor.living_room_vardeldur_power') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.living_room_vardeldur_power')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash
+      - name: Xfinity XB10 Hourly Cost
+        unique_id: xfinity_xb10_hourly_cost
+        state: >
+          {{ (
+            states('sensor.server_rack_xfinity_xb10_power') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.server_rack_xfinity_xb10_power')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash
+      - name: Lights Hourly Cost
+        unique_id: lights_hourly_cost
+        state: >
+          {{ (
+            states('sensor.bedroom_lights_power') | float(0)
+            / 1000
+            * states('sensor.xcel_all_in_electricity_rate') | float(0)
+          ) | round(5) }}
+        availability: >
+          {{ has_value('sensor.bedroom_lights_power')
+            and has_value('sensor.xcel_all_in_electricity_rate') }}
+        state_class: measurement
+        unit_of_measurement: USD/h
+        icon: mdi:cash
