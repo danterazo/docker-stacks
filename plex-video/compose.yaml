@@ -33,11 +33,14 @@ services:
 
   tinymediamanager:
     container_name: tinymediamanager
-    image: tinymediamanager/tinymediamanager:latest
+    image: tinymediamanager/tinymediamanager:5.3.5
     restart: unless-stopped
     entrypoint:
       - /bin/sh
       - /usr/local/bin/tinymediamanager-entrypoint.sh
+    command:
+      - /app/tinyMediaManager
+      - -Dtmm.contentfolder=/data
     environment:
       USER_ID: 1000
       GROUP_ID: 1000
