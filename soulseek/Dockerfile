@@ -1,4 +1,4 @@
-FROM slskd/slskd:canary
+FROM slskd/slskd:latest
 
 COPY patch-retry-all.sh /tmp/patch-retry-all.sh
 
