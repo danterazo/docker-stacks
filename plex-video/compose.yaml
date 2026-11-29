@@ -31,6 +31,32 @@ services:
     networks:
       - plex-video-net
 
+  tinymediamanager:
+    container_name: tinymediamanager
+    image: tinymediamanager/tinymediamanager:5.3.5
+    restart: unless-stopped
+    environment:
+      USER_ID: 1000
+      GROUP_ID: 1000
+      ALLOW_DIRECT_VNC: "false"
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+    env_file:
+      - .env
+      - .secrets
+    volumes:
+      - ./data/tinymediamanager/:/data/:rw
+      - /tank/media/videos/:/media/videos/:rw
+    ports:
+      - ${LAN_BIND_ADDRESS:-192.168.30.108}:4000:4000/tcp
+    logging:
+      driver: json-file
+      options:
+        max-file: "5"
+        max-size: 20m
+    networks:
+      - plex-video-net
+
 networks:
   plex-video-net:
     name: plex-video-net
@@ -38,3 +64,4 @@ networks:
 x-dockge:
   urls:
     - https://plexv.samskeyti.net/
+    - http://192.168.30.108:4000/
