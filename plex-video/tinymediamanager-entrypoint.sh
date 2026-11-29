@@ -7,4 +7,21 @@ export BASH_XTRACEFD=9
 export PASSWORD="${TMM_PASSWORD}"
 unset TMM_PASSWORD
 
-exec /usr/local/bin/startup.sh "$@"
+original_startup=/usr/local/bin/startup.sh
+patched_startup=/tmp/tinymediamanager-startup.sh
+
+sed \
+  's|^chown -R "${USER_ID}":"${GROUP_ID}" /app /data /dev/stdout$|chown "${USER_ID}":"${GROUP_ID}" /app\
+chown -R "${USER_ID}":"${GROUP_ID}" /data /app/.vnc /dev/stdout|' \
+  "${original_startup}" > "${patched_startup}"
+
+grep -qF 'chown "${USER_ID}":"${GROUP_ID}" /app' "${patched_startup}"
+if grep -qF \
+  'chown -R "${USER_ID}":"${GROUP_ID}" /app /data /dev/stdout' \
+  "${patched_startup}"; then
+  echo 'failed to patch TinyMediaManager startup ownership' >&2
+  exit 1
+fi
+
+chmod 0700 "${patched_startup}"
+exec "${patched_startup}" "$@"
