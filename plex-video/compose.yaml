@@ -24,7 +24,7 @@ services:
       - ./data/plex/:/plex-data/:ro
       - ./data/tautulli/:/config/:rw
     ports:
-      - ${LAN_BIND_ADDRESS:-192.168.30.108}:8181:8181/tcp
+      - 192.168.30.108:8181:8181/tcp
     restart: unless-stopped
     depends_on:
       - plex-video
@@ -35,6 +35,9 @@ services:
     container_name: tinymediamanager
     image: tinymediamanager/tinymediamanager:5.3.5
     restart: unless-stopped
+    entrypoint:
+      - /bin/sh
+      - /usr/local/bin/tinymediamanager-entrypoint.sh
     environment:
       USER_ID: 1000
       GROUP_ID: 1000
@@ -45,10 +48,11 @@ services:
       - .env
       - .secrets
     volumes:
+      - ./tinymediamanager-entrypoint.sh:/usr/local/bin/tinymediamanager-entrypoint.sh:ro
       - ./data/tinymediamanager/:/data/:rw
       - /tank/media/videos/:/media/videos/:rw
     ports:
-      - ${LAN_BIND_ADDRESS:-192.168.30.108}:4000:4000/tcp
+      - 192.168.30.108:4000:4000/tcp
     logging:
       driver: json-file
       options:
