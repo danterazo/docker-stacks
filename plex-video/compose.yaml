@@ -33,7 +33,7 @@ services:
 
   tinymediamanager:
     container_name: tinymediamanager
-    image: tinymediamanager/tinymediamanager:5.3.5
+    image: tinymediamanager/tinymediamanager:latest
     restart: unless-stopped
     entrypoint:
       - /bin/sh
