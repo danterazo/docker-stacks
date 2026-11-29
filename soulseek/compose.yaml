@@ -10,6 +10,7 @@ services:
       - ./logs/:/app/logs/:rw
       - ./slskd.yml:/app/slskd.yml:rw
       - /mnt/downloads/:/app/:rw # LXC bind mount of tank/downloads/soulseek
+      - /mnt/soulseek-share/:/share/hypnotised/:ro # LXC bind mount of tank/media/music/clean/Hypnotised
     restart: unless-stopped
     network_mode: service:gluetun # use VPN
     depends_on:
