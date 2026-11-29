@@ -1,6 +1,9 @@
 services:
   soulseek:
-    image: slskd/slskd:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: slskd:local
     container_name: soulseek
     env_file:
       - .env
