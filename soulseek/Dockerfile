@@ -1,6 +1,6 @@
-FROM slskd/slskd:0.26.2
+FROM slskd/slskd:latest
 
 COPY patch-retry-all.sh /tmp/patch-retry-all.sh
 
-RUN /bin/sh /tmp/patch-retry-all.sh /slskd/wwwroot/static/js/main.de71c3cc.js \
+RUN /bin/sh /tmp/patch-retry-all.sh /slskd/wwwroot/static/js \
     && rm /tmp/patch-retry-all.sh
