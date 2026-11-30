@@ -1,8 +1,8 @@
 schema_version: 1
 
 last_updated:
-  date: "2026-11-24"
-  timestamp: "7:50:06 AM"
+  date: "2026-11-29"
+  timestamp: "6:51:16 PM"
 
 cluster:
   entrypoint:
@@ -90,13 +90,6 @@ docker_guests:
     pool: prod
     type: lxc
     tags: [docker]
-  119:
-    hostname: traccar
-    node: kex
-    address: 192.168.30.119
-    pool: dev
-    type: lxc
-    tags: [docker]
   120:
     hostname: plex-music
     node: kex
@@ -132,6 +125,13 @@ docker_guests:
     pool: prod
     type: lxc
     tags: [docker, homeautomation]
+  125:
+    hostname: komga
+    node: kex
+    address: 192.168.30.125
+    pool: prod
+    type: lxc
+    tags: [docker]
   130:
     hostname: hermes
     node: cerulean
