@@ -9,6 +9,8 @@ services:
     env_file: .env
     volumes:
       - ./data/:/config/:rw
+      - /tank/media/books/manga/:/data/manga/:ro
+      - /tank/media/books/webcomics/:/data/webcomics/:ro
     networks:
       - komga-net
 

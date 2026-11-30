@@ -11,7 +11,7 @@ services:
     env_file: .env
     volumes:
       - ./data/:/config/:rw
-      - /tank/media/books/novels/Calibre/:/books/:rw
+      - /tank/media/books/calibre/:/books/:rw
     networks:
       - calibre-net
 
