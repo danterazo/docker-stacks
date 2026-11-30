@@ -1,0 +1,21 @@
+services:
+  komga:
+    image: gotson/komga:latest
+    container_name: komga
+    user: 1000:1000
+    restart: unless-stopped
+    ports:
+      - 192.168.30.125:25600:25600/tcp
+    env_file: .env
+    volumes:
+      - ./data/:/config/:rw
+    networks:
+      - komga-net
+
+networks:
+  komga-net:
+    name: komga-net
+
+x-dockge:
+  urls:
+    - https://komga.samskeyti.net/
