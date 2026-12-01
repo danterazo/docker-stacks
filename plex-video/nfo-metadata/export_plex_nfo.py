@@ -493,26 +493,50 @@ def add_ratings(parent, item):
         if value is None or key in seen:
             continue
         seen.add(key)
-        values.append((provider, value))
+        values.append((provider, value, str(source.get("type") or "").lower()))
     if not values:
         value = item.get("audienceRating") or item.get("rating")
         if value is not None:
-            values.append((selected_provider, value))
+            values.append((selected_provider, value, "audience"))
     if not values:
         return
 
-    default_provider = (
-        selected_provider
-        if any(provider == selected_provider for provider, _value in values)
-        else values[0][0]
+    selected_value = item.get("audienceRating")
+    if selected_value is None:
+        selected_value = item.get("rating")
+
+    def matches_selected(value):
+        if selected_value is None:
+            return False
+        try:
+            return float(value) == float(selected_value)
+        except (TypeError, ValueError):
+            return str(value) == str(selected_value)
+
+    default_index = min(
+        range(len(values)),
+        key=lambda index: (
+            values[index][0] != selected_provider,
+            not matches_selected(values[index][1]),
+            values[index][2] != "audience",
+            index,
+        ),
     )
     ratings = ET.SubElement(parent, "ratings")
-    for provider, value in values:
+    for index, (provider, value, _rating_type) in enumerate(values):
         attributes = {"name": provider, "max": "10"}
-        if provider == default_provider:
+        if index == default_index:
             attributes["default"] = "true"
         rating = ET.SubElement(ratings, "rating", attributes)
         add_text(rating, "value", value)
+
+
+def add_headline_ratings(parent, item):
+    add_text(parent, "rating", item.get("audienceRating") or item.get("rating"))
+    for source in item.get("Rating", []):
+        if str(source.get("type") or "").lower() == "critic":
+            add_text(parent, "criticrating", source.get("value"))
+            break
 
 
 def add_user_rating(parent, item):
@@ -655,6 +679,7 @@ def build_show_nfo(show, poster_url=None, artwork_urls=None):
     add_text(root, "studio", show.get("studio"))
     add_text(root, "runtime", runtime_minutes(show))
     add_ratings(root, show)
+    add_headline_ratings(root, show)
     add_user_rating(root, show)
     add_tag_values(root, show, "Genre", "genre")
     add_tag_values(root, show, "Country", "country")
@@ -681,6 +706,7 @@ def episode_details(episode):
     add_text(root, "aired", episode.get("originallyAvailableAt"))
     add_text(root, "runtime", runtime_minutes(episode))
     add_ratings(root, episode)
+    add_headline_ratings(root, episode)
     add_user_rating(root, episode)
     thumb = str(episode.get("thumb") or "")
     if thumb.startswith("https://"):
@@ -724,6 +750,12 @@ def add_creators(parent, item):
         add_text(parent, "director", director.get("tag"))
     for writer in item.get("Writer", []):
         add_text(parent, "credits", writer.get("tag"))
+    for producer in item.get("Producer", []):
+        node = ET.SubElement(parent, "producer")
+        add_text(node, "name", producer.get("tag"))
+        add_text(node, "role", producer.get("role") or "Producer")
+        add_text(node, "thumb", producer.get("thumb"))
+        add_text(node, "profile", producer.get("profile"))
     for person in crew_members(item):
         node = ET.SubElement(parent, "crew")
         add_text(node, "name", person["name"])
@@ -749,6 +781,7 @@ def build_movie_nfo(movie, artwork_urls=None):
     add_text(root, "runtime", runtime_minutes(movie))
     add_text(root, "studio", movie.get("studio"))
     add_ratings(root, movie)
+    add_headline_ratings(root, movie)
     add_user_rating(root, movie)
     add_tag_values(root, movie, "Genre", "genre")
     add_tag_values(root, movie, "Country", "country")

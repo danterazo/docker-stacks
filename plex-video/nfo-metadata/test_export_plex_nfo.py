@@ -298,6 +298,8 @@ class PlexNfoExportTests(unittest.TestCase):
 
         self.assertEqual(root.findtext("director"), "Chief Director")
         self.assertEqual(root.findtext("credits"), "Series Writer")
+        self.assertEqual(root.findtext("producer/name"), "Series Producer")
+        self.assertEqual(root.findtext("producer/role"), "Producer")
         self.assertEqual(
             [
                 (node.findtext("name"), node.findtext("role"))
@@ -329,6 +331,8 @@ class PlexNfoExportTests(unittest.TestCase):
         )
         self.assertEqual(root.findtext("director"), "Director")
         self.assertEqual(root.findtext("credits"), "Writer")
+        self.assertEqual(root.findtext("producer/name"), "Producer")
+        self.assertEqual(root.findtext("producer/role"), "Producer")
         self.assertEqual(len(root.findall("actor")), 1)
 
     def test_crew_defaults_to_type_for_tmm_display(self):
@@ -607,6 +611,40 @@ class PlexNfoExportTests(unittest.TestCase):
         self.assertEqual(ratings["tmdb"], ("7.6", "true"))
         self.assertEqual(root.findtext("userrating"), "10")
 
+    def test_duplicate_rating_provider_has_one_exact_audience_default(self):
+        movie = movie_fixture("/media/videos/anime-movies/Sample Movie.mkv")
+        movie["Rating"] = [
+            {"image": "imdb://image.rating", "value": 7.3, "type": "audience"},
+            {
+                "image": "rottentomatoes://image.rating.ripe",
+                "value": 8.6,
+                "type": "critic",
+            },
+            {
+                "image": "rottentomatoes://image.rating.upright",
+                "value": 7.8,
+                "type": "audience",
+            },
+            {
+                "image": "themoviedb://image.rating",
+                "value": 6.9,
+                "type": "audience",
+            },
+        ]
+        movie["audienceRating"] = 7.8
+        movie["audienceRatingImage"] = "rottentomatoes://image.rating.upright"
+
+        root = ET.fromstring(export_plex_nfo.build_movie_nfo(movie))
+
+        defaults = [
+            (node.attrib["name"], node.findtext("value"))
+            for node in root.findall("ratings/rating[@default='true']")
+        ]
+        self.assertEqual(defaults, [("rottentomatoes", "7.8")])
+        self.assertEqual(len(root.findall("ratings/rating[@name='rottentomatoes']")), 2)
+        self.assertEqual(root.findtext("rating"), "7.8")
+        self.assertEqual(root.findtext("criticrating"), "8.6")
+
     def test_movie_nfo_preserves_metadata_and_fileinfo(self):
         movie = movie_fixture("/media/videos/anime-movies/Sample Movie.mkv")
 
@@ -626,6 +664,7 @@ class PlexNfoExportTests(unittest.TestCase):
         self.assertEqual(root.findtext("set"), "Sample Collection")
         self.assertEqual(root.findtext("director"), "Director")
         self.assertEqual(root.findtext("credits"), "Writer")
+        self.assertEqual(root.findtext("producer/name"), "Producer")
         self.assertEqual(root.findtext("runtime"), "24")
         self.assertEqual(
             root.findtext("fileinfo/streamdetails/video/codec"),
