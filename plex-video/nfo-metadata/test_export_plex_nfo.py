@@ -1319,6 +1319,112 @@ class PlexNfoExportTests(unittest.TestCase):
                 "http://127.0.0.1:32400/library/metadata/100/thumb/1"
             )
 
+    def test_matroska_plan_uses_existing_show_and_episode_nfo(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            media = root / "anime/Sample Show/S1/episode.mkv"
+            media.parent.mkdir(parents=True)
+            media.write_bytes(b"video")
+            episode_nfo = b'''<?xml version="1.0"?>\n<episodedetails>\n  <title>Final TMM Episode</title>\n</episodedetails>\n'''
+            show_nfo = b'''<?xml version="1.0"?>\n<tvshow>\n  <title>Final TMM Show</title>\n</tvshow>\n'''
+            media.with_suffix(".nfo").write_bytes(episode_nfo)
+            (root / "anime/Sample Show/tvshow.nfo").write_bytes(show_nfo)
+            episode = episode_fixture(
+                "/media/videos/anime/Sample Show/S1/episode.mkv"
+            )
+
+            with (
+                mock.patch.object(
+                    export_plex_nfo,
+                    "extract_matroska_tags",
+                    return_value=b"<Tags />\n",
+                ),
+                mock.patch.object(
+                    export_plex_nfo,
+                    "mkvmerge_inspect",
+                    return_value={},
+                ),
+                mock.patch.object(
+                    export_plex_nfo,
+                    "matroska_title",
+                    return_value=episode["title"],
+                ),
+            ):
+                targets, unsupported = export_plex_nfo.plan_matroska_targets(
+                    show_fixture(),
+                    [episode],
+                    plex_prefix="/media/videos",
+                    filesystem_prefix=str(root),
+                    artwork_urls={},
+                    embed_existing_nfo=True,
+                )
+
+            self.assertEqual(unsupported, [])
+            self.assertEqual(len(targets), 1)
+            values = {
+                simple.findtext("Name"): simple.findtext("String")
+                for simple in ET.fromstring(targets[0].tags).findall(
+                    "Tag/Simple"
+                )
+            }
+            self.assertEqual(values["PLEX_SHOW_NFO_XML"].encode(), show_nfo)
+            self.assertEqual(
+                values["PLEX_EPISODE_NFO_XML"].encode(),
+                episode_nfo,
+            )
+
+    def test_movie_matroska_plan_uses_existing_nfo(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            media = root / "movies/Sample Movie (2025).mkv"
+            media.parent.mkdir(parents=True)
+            media.write_bytes(b"video")
+            movie_nfo = b'''<?xml version="1.0"?>\n<movie>\n  <title>Final TMM Movie</title>\n</movie>\n'''
+            media.with_suffix(".nfo").write_bytes(movie_nfo)
+            movie = movie_fixture(
+                "/media/videos/movies/Sample Movie (2025).mkv"
+            )
+
+            with (
+                mock.patch.object(
+                    export_plex_nfo,
+                    "extract_matroska_tags",
+                    return_value=b"<Tags />\n",
+                ),
+                mock.patch.object(
+                    export_plex_nfo,
+                    "mkvmerge_inspect",
+                    return_value={},
+                ),
+                mock.patch.object(
+                    export_plex_nfo,
+                    "matroska_title",
+                    return_value=movie["title"],
+                ),
+            ):
+                targets, unsupported = export_plex_nfo.plan_movie_matroska_targets(
+                    movie,
+                    plex_prefix="/media/videos",
+                    filesystem_prefix=str(root),
+                    artwork_urls={},
+                    embed_existing_nfo=True,
+                )
+
+            self.assertEqual(unsupported, [])
+            values = {
+                simple.findtext("Name"): simple.findtext("String")
+                for simple in ET.fromstring(targets[0].tags).findall(
+                    "Tag/Simple"
+                )
+            }
+            self.assertEqual(values["PLEX_MOVIE_NFO_XML"].encode(), movie_nfo)
+
+    def test_existing_nfo_embedding_refuses_missing_sidecar(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            missing = Path(temporary) / "missing.nfo"
+            with self.assertRaisesRegex(FileNotFoundError, "missing.nfo"):
+                export_plex_nfo.read_existing_nfo(missing, "movie")
+
     def test_matroska_snapshot_and_verification_refuse_changed_chapters(self):
         path = Path("/tmp/sample.mkv")
         before = {

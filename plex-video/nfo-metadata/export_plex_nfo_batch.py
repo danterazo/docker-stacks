@@ -188,6 +188,7 @@ def should_process(
     item,
     *,
     embed_matroska,
+    embed_existing_nfo=False,
     changed_only,
     mode,
     local_artwork=False,
@@ -200,6 +201,8 @@ def should_process(
     if record.get("fingerprint") != inventory_fingerprint(item):
         return True
     if record.get("embed_matroska") != embed_matroska:
+        return True
+    if record.get("embed_existing_nfo", False) != embed_existing_nfo:
         return True
     if record.get("local_artwork", False) != local_artwork:
         return True
@@ -247,7 +250,14 @@ def report_is_success(report, mode):
     )
 
 
-def compact_record(item, mode, report, report_path, embed_matroska):
+def compact_record(
+    item,
+    mode,
+    report,
+    report_path,
+    embed_matroska,
+    embed_existing_nfo=False,
+):
     nfo_actions = report.get("actions", [])
     matroska_actions = report.get("matroska_actions", [])
     if mode == "verify":
@@ -264,6 +274,7 @@ def compact_record(item, mode, report, report_path, embed_matroska):
         "last_mode": mode,
         "last_run_at": utc_now(),
         "embed_matroska": embed_matroska,
+        "embed_existing_nfo": embed_existing_nfo,
         "local_artwork": report.get("local_artwork", False),
         "supplement_fingerprint": report.get("supplement_fingerprint"),
         "artwork_targets": report.get("artwork_targets", []),
@@ -318,6 +329,8 @@ def exporter_command(args, item):
         command.append("--overwrite")
     if args.embed_matroska:
         command.append("--embed-matroska")
+    if args.embed_existing_nfo:
+        command.append("--embed-existing-nfo")
     if args.local_artwork:
         command.append("--local-artwork")
     if args.overwrite_artwork:
@@ -357,6 +370,7 @@ def run_item(args, item, report_directory):
                 report,
                 report_path,
                 args.embed_matroska,
+                args.embed_existing_nfo,
             ),
             "error": None,
         }
@@ -373,6 +387,7 @@ def run_item(args, item, report_directory):
                 "last_mode": args.mode,
                 "last_run_at": utc_now(),
                 "embed_matroska": args.embed_matroska,
+                "embed_existing_nfo": args.embed_existing_nfo,
                 "error": error,
             },
             "error": error,
@@ -416,6 +431,7 @@ def parse_args():
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--embed-matroska", action="store_true")
+    parser.add_argument("--embed-existing-nfo", action="store_true")
     parser.add_argument("--local-artwork", action="store_true")
     parser.add_argument("--overwrite-artwork", action="store_true")
     parser.add_argument("--supplements", type=Path)
@@ -449,6 +465,10 @@ def parse_args():
         parser.error("--mode apply requires explicit --overwrite")
     if args.overwrite_artwork and not args.local_artwork:
         parser.error("--overwrite-artwork requires --local-artwork")
+    if args.embed_existing_nfo and not args.embed_matroska:
+        parser.error("--embed-existing-nfo requires --embed-matroska")
+    if args.embed_existing_nfo and (args.local_artwork or args.overwrite_artwork):
+        parser.error("--embed-existing-nfo does not permit artwork writes")
     if not args.exporter.is_file():
         parser.error(f"--exporter does not exist: {args.exporter}")
     return args
@@ -513,6 +533,7 @@ def main():
             existing,
             item,
             embed_matroska=args.embed_matroska,
+            embed_existing_nfo=args.embed_existing_nfo,
             changed_only=args.changed_only and args.mode != "verify",
             mode=args.mode,
             local_artwork=args.local_artwork,
@@ -527,6 +548,7 @@ def main():
     summary = {
         "mode": args.mode,
         "embed_matroska": args.embed_matroska,
+        "embed_existing_nfo": args.embed_existing_nfo,
         "local_artwork": args.local_artwork,
         "selected": len(selected),
         "pending": len(pending),

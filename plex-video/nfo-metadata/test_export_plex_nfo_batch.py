@@ -148,6 +148,29 @@ class PlexNfoBatchTests(unittest.TestCase):
             )
         )
 
+    def test_changed_only_reprocesses_when_existing_nfo_mode_changes(self):
+        item = inventory_item()
+        record = {
+            "export_format_version": export_plex_nfo_batch.EXPORT_FORMAT_VERSION,
+            "fingerprint": export_plex_nfo_batch.inventory_fingerprint(item),
+            "status": "verified",
+            "embed_matroska": True,
+            "embed_existing_nfo": False,
+            "source_files": [],
+            "nfo_targets": [],
+        }
+
+        self.assertTrue(
+            export_plex_nfo_batch.should_process(
+                record,
+                item,
+                embed_matroska=True,
+                embed_existing_nfo=True,
+                changed_only=True,
+                mode="plan",
+            )
+        )
+
     def test_changed_only_skips_complete_plan_but_not_apply(self):
         item = inventory_item()
         record = {

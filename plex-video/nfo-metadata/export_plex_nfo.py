@@ -71,7 +71,7 @@ ARTWORK_EXTENSIONS = {
 }
 MAX_ARTWORK_BYTES = 25_000_000
 CREW_TYPES = ("Director", "Writer", "Producer", "Composer", "Editor", "Camera", "Other")
-EXPORT_FORMAT_VERSION = 2
+EXPORT_FORMAT_VERSION = 3
 COLLECT_PLEX_SCRIPT = r"""
 import base64
 import json
@@ -1658,6 +1658,30 @@ def media_snapshot(path):
     }
 
 
+def read_existing_nfo(path, root_element):
+    if not path.is_file():
+        raise FileNotFoundError(f"Existing NFO is missing for embedding: {path}")
+    content = path.read_bytes()
+    if f"<{root_element}".encode() not in content:
+        raise ValueError(f"Existing NFO does not contain <{root_element}>: {path}")
+    return content
+
+
+def read_existing_show_nfo(local_path, filesystem_prefix):
+    root = Path(filesystem_prefix).resolve()
+    current = local_path.parent.resolve()
+    while True:
+        candidate = current / "tvshow.nfo"
+        if candidate.is_file():
+            return read_existing_nfo(candidate, "tvshow")
+        if current == root or root not in current.parents:
+            break
+        current = current.parent
+    raise FileNotFoundError(
+        f"Existing tvshow.nfo is missing for embedding: {local_path}"
+    )
+
+
 def plan_matroska_targets(
     show,
     episodes,
@@ -1666,8 +1690,8 @@ def plan_matroska_targets(
     filesystem_prefix,
     artwork_urls,
     missing_media=None,
+    embed_existing_nfo=False,
 ):
-    show_nfo = build_show_nfo(show, artwork_urls=artwork_urls)
     targets = []
     unsupported = []
     episodes_by_path = {}
@@ -1716,7 +1740,15 @@ def plan_matroska_targets(
             grouped,
             key=lambda item: (item.get("parentIndex", 0), item.get("index", 0)),
         )
-        episode_nfo = build_episode_nfo(grouped)
+        if embed_existing_nfo:
+            show_nfo = read_existing_show_nfo(local_path, filesystem_prefix)
+            episode_nfo = read_existing_nfo(
+                local_path.with_suffix(".nfo"),
+                "episodedetails",
+            )
+        else:
+            show_nfo = build_show_nfo(show, artwork_urls=artwork_urls)
+            episode_nfo = build_episode_nfo(grouped)
         existing = extract_matroska_tags(local_path)
         desired = merge_matroska_tags(
             existing,
@@ -1752,6 +1784,7 @@ def plan_movie_matroska_targets(
     filesystem_prefix,
     artwork_urls,
     missing_media=None,
+    embed_existing_nfo=False,
 ):
     targets = []
     unsupported = []
@@ -1783,9 +1816,10 @@ def plan_movie_matroska_targets(
             continue
         movie_for_file = dict(movie)
         movie_for_file["_selected_part_file"] = part_path
-        movie_nfo = build_movie_nfo(
-            movie_for_file,
-            artwork_urls=artwork_urls,
+        movie_nfo = (
+            read_existing_nfo(local_path.with_suffix(".nfo"), "movie")
+            if embed_existing_nfo
+            else build_movie_nfo(movie_for_file, artwork_urls=artwork_urls)
         )
         existing = extract_matroska_tags(local_path)
         desired = merge_movie_matroska_tags(
@@ -2471,6 +2505,7 @@ def parse_args():
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--embed-matroska", action="store_true")
+    parser.add_argument("--embed-existing-nfo", action="store_true")
     parser.add_argument("--embed-workers", type=int, default=2)
     parser.add_argument("--local-artwork", action="store_true")
     parser.add_argument("--overwrite-artwork", action="store_true")
@@ -2485,6 +2520,10 @@ def parse_args():
     args = parser.parse_args()
     if args.overwrite_artwork and not args.local_artwork:
         parser.error("--overwrite-artwork requires --local-artwork")
+    if args.embed_existing_nfo and not args.embed_matroska:
+        parser.error("--embed-existing-nfo requires --embed-matroska")
+    if args.embed_existing_nfo and (args.local_artwork or args.overwrite_artwork):
+        parser.error("--embed-existing-nfo does not permit artwork writes")
     return args
 
 
@@ -2540,6 +2579,22 @@ def main():
                 existing = target.path.read_bytes()
                 if b"<metadata_sources" in existing:
                     require_supplement_configuration(item, ET.fromstring(existing))
+    if args.embed_existing_nfo:
+        targets = [
+            ExportTarget(
+                kind=target.kind,
+                path=target.path,
+                content=read_existing_nfo(
+                    target.path,
+                    {
+                        "show": "tvshow",
+                        "episode": "episodedetails",
+                        "movie": "movie",
+                    }[target.kind],
+                ),
+            )
+            for target in targets
+        ]
     actions = validate_targets(targets, overwrite=args.overwrite)
     artwork_targets = build_artwork_targets(images, targets)
     artwork_actions = validate_targets(
@@ -2557,6 +2612,7 @@ def main():
                 filesystem_prefix=args.filesystem_prefix,
                 artwork_urls=artwork_urls,
                 missing_media=missing_media,
+                embed_existing_nfo=args.embed_existing_nfo,
             )
         else:
             matroska_targets, unsupported_matroska = plan_movie_matroska_targets(
@@ -2565,6 +2621,7 @@ def main():
                 filesystem_prefix=args.filesystem_prefix,
                 artwork_urls=artwork_urls,
                 missing_media=missing_media,
+                embed_existing_nfo=args.embed_existing_nfo,
             )
         matroska_actions = validate_matroska_targets(
             matroska_targets,
@@ -2636,6 +2693,7 @@ def main():
         "source_files": source_file_manifest(media_paths),
         "nfo_targets_manifest": nfo_target_manifest(targets),
         "embedded_matroska": args.embed_matroska,
+        "embed_existing_nfo": args.embed_existing_nfo,
         "matroska_targets": len(matroska_targets),
         "matroska_unsupported": unsupported_matroska,
         "matroska_actions": matroska_actions,
