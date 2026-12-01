@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Run TinyMediaManager's new-only native metadata workflow."""
+
+import argparse
+import fcntl
+import json
+import os
+import stat
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+TMM_CONTAINER = 'tinymediamanager'
+TMM_NETWORK = 'plex-video-net'
+TMM_DATA_ROOT = Path('/docker/plex-video/data/tinymediamanager')
+SCRATCH_DIRECTORY = Path('/tmp/ai')
+LOCK_PATH = SCRATCH_DIRECTORY / 'tmm-native-update.lock'
+
+
+class TmmMaintenanceError(RuntimeError):
+    """Describe a TMM maintenance failure without exposing credentials."""
+
+
+@dataclass(frozen=True)
+class TmmConnection:
+    base_url: str
+    api_key: str
+    connectors: Dict[str, str]
+
+
+def run_json(command: List[str]) -> Dict[str, Any]:
+    result = subprocess.run(
+        command,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip() or 'no output'
+        raise TmmMaintenanceError(
+            f'command failed with exit code {result.returncode}: {detail}'
+        )
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise TmmMaintenanceError('command did not return valid JSON') from error
+    if not isinstance(payload, (dict, list)):
+        raise TmmMaintenanceError('command returned an unexpected JSON value')
+    return payload
+
+
+def load_object(path: Path) -> Dict[str, Any]:
+    try:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as error:
+        raise TmmMaintenanceError(f'could not read JSON config: {path}') from error
+    if not isinstance(payload, dict):
+        raise TmmMaintenanceError(f'JSON config is not an object: {path}')
+    return payload
+
+
+def inspect_tmm() -> TmmConnection:
+    inspected = run_json(['docker', 'inspect', TMM_CONTAINER])
+    if not isinstance(inspected, list) or len(inspected) != 1:
+        raise TmmMaintenanceError('docker inspect returned an unexpected shape')
+    container = inspected[0]
+    if not isinstance(container, dict):
+        raise TmmMaintenanceError('docker inspect returned an unexpected object')
+
+    network_settings = container.get('NetworkSettings')
+    networks = (
+        network_settings.get('Networks')
+        if isinstance(network_settings, dict)
+        else None
+    )
+    mounts = container.get('Mounts')
+    state = container.get('State')
+    if not isinstance(state, dict) or not state.get('Running'):
+        raise TmmMaintenanceError(f'{TMM_CONTAINER} is not running')
+    if not isinstance(networks, dict) or TMM_NETWORK not in networks:
+        raise TmmMaintenanceError(f'{TMM_CONTAINER} is not attached to {TMM_NETWORK}')
+    address = networks[TMM_NETWORK].get('IPAddress')
+    if not address:
+        raise TmmMaintenanceError(f'{TMM_NETWORK} has no container IP address')
+
+    data_mount = next(
+        (
+            mount
+            for mount in mounts
+            if isinstance(mount, dict) and mount.get('Destination') == '/data'
+        ),
+        None,
+    ) if isinstance(mounts, list) else None
+    if data_mount is None:
+        raise TmmMaintenanceError('TMM /data mount was not found')
+    mounted_root = Path(data_mount.get('Source') or '')
+    if mounted_root != TMM_DATA_ROOT:
+        raise TmmMaintenanceError(
+            f'unexpected TMM data mount: {mounted_root}'
+        )
+
+    settings = load_object(mounted_root / 'data' / 'tmm.json')
+    movies = load_object(mounted_root / 'data' / 'movies.json')
+    tv_shows = load_object(mounted_root / 'data' / 'tvShows.json')
+    api_key = settings.get('httpApiKey') or settings.get('apiKey')
+    if not api_key or not isinstance(api_key, str):
+        raise TmmMaintenanceError('TMM HTTP API key is unavailable')
+    connectors = {
+        'movie': str(movies.get('movieConnector') or ''),
+        'tvshow': str(tv_shows.get('tvShowConnector') or ''),
+    }
+    for entity, connector in connectors.items():
+        if connector != 'PLEX':
+            raise TmmMaintenanceError(
+                f'TMM {entity} connector is {connector or "unset"}, expected PLEX'
+            )
+    return TmmConnection(
+        base_url=f'http://{address}:7878/api',
+        api_key=api_key,
+        connectors=connectors,
+    )
+
+
+def state_is_busy(state: Dict[str, Any]) -> bool:
+    return any(
+        (
+            bool(state.get('busy')),
+            bool(state.get('mainTaskRunning')),
+            bool(state.get('queuedMainTasks')),
+            bool(state.get('imageDownloadsRunning')),
+            bool(state.get('poolRunning')),
+            bool(state.get('runningTasks')),
+        )
+    )
+
+
+class TmmClient:
+    def __init__(self, connection: TmmConnection) -> None:
+        self.connection = connection
+
+    def request(
+        self,
+        endpoint: str,
+        payload: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        data = None
+        headers = {
+            'api-key': self.connection.api_key,
+            'Accept': 'application/json',
+        }
+        if payload is not None:
+            data = json.dumps(payload).encode('utf-8')
+            headers['Content-Type'] = 'application/json'
+        request = urllib.request.Request(
+            url=f'{self.connection.base_url}/{endpoint}',
+            data=data,
+            headers=headers,
+            method='POST' if payload is not None else 'GET',
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                raw = response.read()
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode('utf-8', errors='replace').strip()
+            raise TmmMaintenanceError(
+                f'TMM {endpoint} returned HTTP {error.code}: {detail}'
+            ) from error
+        except urllib.error.URLError as error:
+            raise TmmMaintenanceError(f'TMM {endpoint} request failed') from error
+        try:
+            result = json.loads(raw)
+        except json.JSONDecodeError as error:
+            raise TmmMaintenanceError(
+                f'TMM {endpoint} returned invalid JSON'
+            ) from error
+        if not isinstance(result, dict):
+            raise TmmMaintenanceError(f'TMM {endpoint} returned an object error')
+        return result
+
+    def state(self) -> Dict[str, Any]:
+        response = self.request(endpoint='system')
+        state = response.get('data')
+        if not isinstance(state, dict):
+            raise TmmMaintenanceError('TMM system response omitted data')
+        return state
+
+    def submit(self, endpoint: str, commands: List[Dict[str, Any]]) -> None:
+        response = self.request(endpoint=endpoint, payload=commands)
+        if response.get('message') != 'commands prepared':
+            raise TmmMaintenanceError(
+                f'TMM did not prepare {endpoint} commands: {response.get("message")}'
+            )
+
+    def wait_idle(self, timeout_minutes: int) -> Dict[str, Any]:
+        deadline = time.monotonic() + timeout_minutes * 60
+        observed_work = False
+        idle_polls = 0
+        while time.monotonic() < deadline:
+            state = self.state()
+            busy = state_is_busy(state=state)
+            if busy:
+                observed_work = True
+                idle_polls = 0
+            else:
+                idle_polls += 1
+                if idle_polls >= 3 and observed_work:
+                    return state
+                if idle_polls >= 3 and not state.get('queuedMainTasks'):
+                    return state
+            time.sleep(5)
+        raise TmmMaintenanceError(
+            f'TMM did not become idle within {timeout_minutes} minutes'
+        )
+
+
+def build_commands(entity: str) -> List[Dict[str, Any]]:
+    if entity not in {'movie', 'tvshow'}:
+        raise TmmMaintenanceError(f'unsupported TMM entity: {entity}')
+    return [
+        {'action': 'update'},
+        {'action': 'scrape', 'scope': {'name': 'new'}},
+        {'action': 'writeNfo', 'scope': {'name': 'new'}},
+    ]
+
+
+def acquire_lock() -> Any:
+    if SCRATCH_DIRECTORY.exists():
+        info = SCRATCH_DIRECTORY.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise TmmMaintenanceError(f'{SCRATCH_DIRECTORY} is not a directory')
+        if info.st_uid != os.getuid():
+            raise TmmMaintenanceError(
+                f'{SCRATCH_DIRECTORY} has unexpected ownership'
+            )
+    else:
+        SCRATCH_DIRECTORY.mkdir(mode=0o2770)
+        SCRATCH_DIRECTORY.chmod(0o2770)
+    handle = LOCK_PATH.open(mode='a+', encoding='utf-8')
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as error:
+        handle.close()
+        raise TmmMaintenanceError('another TMM maintenance run is active') from error
+    return handle
+
+
+def selected_entities(value: str) -> List[str]:
+    if value == 'all':
+        return ['movie', 'tvshow']
+    return [value]
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        '--mode',
+        required=True,
+        choices=('apply', 'dry-run'),
+        help='apply the native workflow or print the approved command plan',
+    )
+    parser.add_argument(
+        '--entity',
+        choices=('all', 'movie', 'tvshow'),
+        default='all',
+        help='TMM entity group to process',
+    )
+    parser.add_argument(
+        '--timeout-minutes',
+        type=int,
+        default=720,
+        help='maximum wait per entity workflow',
+    )
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    try:
+        connection = inspect_tmm()
+        client = TmmClient(connection=connection)
+        state = client.state()
+        if state_is_busy(state=state):
+            raise TmmMaintenanceError('TMM is busy before maintenance started')
+        entities = selected_entities(value=args.entity)
+        if args.mode == 'dry-run':
+            print(
+                json.dumps(
+                    {
+                        'mode': 'dry-run',
+                        'connectors': connection.connectors,
+                        'state': state,
+                        'entities': {
+                            entity: build_commands(entity=entity)
+                            for entity in entities
+                        },
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 0
+
+        lock = acquire_lock()
+        try:
+            started = time.time()
+            print(
+                json.dumps(
+                    {
+                        'event': 'started',
+                        'epoch': started,
+                        'entities': entities,
+                    },
+                    sort_keys=True,
+                ),
+                flush=True,
+            )
+            for entity in entities:
+                commands = build_commands(entity=entity)
+                print(
+                    json.dumps(
+                        {
+                            'event': 'submitting',
+                            'entity': entity,
+                            'commands': commands,
+                        },
+                        sort_keys=True,
+                    ),
+                    flush=True,
+                )
+                client.submit(endpoint=entity, commands=commands)
+                final_state = client.wait_idle(
+                    timeout_minutes=args.timeout_minutes
+                )
+                print(
+                    json.dumps(
+                        {
+                            'event': 'completed',
+                            'entity': entity,
+                            'state': final_state,
+                        },
+                        sort_keys=True,
+                    ),
+                    flush=True,
+                )
+            print(
+                json.dumps(
+                    {
+                        'event': 'finished',
+                        'duration_seconds': round(time.time() - started, 3),
+                    },
+                    sort_keys=True,
+                ),
+                flush=True,
+            )
+            return 0
+        finally:
+            lock.close()
+    except TmmMaintenanceError as error:
+        print(json.dumps({'event': 'failed', 'error': str(error)}), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
