@@ -231,10 +231,10 @@ every phase; do not infer whole-library artwork approval from a show pilot.
      --workers 4
    ```
 
-5. Run a separate MKV embedding phase only after the sidecars are stable. After
-   TMM authority is active, do not use this command until the exporter has an
-   explicit NFO-read-only embedding mode; otherwise it can overwrite TMM-owned
-   sidecars:
+5. Run a separate MKV embedding phase only after the sidecars are stable. The
+   required `--embed-existing-nfo` mode reads each final TMM-owned show, episode,
+   and movie NFO, refuses missing sidecars, and reports NFO/artwork actions as
+   unchanged while embedding only the MKV metadata tag:
 
    ```bash
    python3 /rpool/data/lxc/subvol-108-rootfs/docker/plex-video/nfo-metadata/export_plex_nfo_batch.py \
@@ -243,6 +243,7 @@ every phase; do not infer whole-library artwork approval from a show pilot.
      --mode apply \
      --overwrite \
      --embed-matroska \
+     --embed-existing-nfo \
      --workers 1
    ```
 
