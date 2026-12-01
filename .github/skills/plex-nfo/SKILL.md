@@ -1,17 +1,18 @@
 ---
 name: plex-nfo
-description: "Export durable Plex Video NFO, local artwork, and optional Matroska metadata on Kex, while keeping Plex authoritative and TMM read-only."
+description: "Maintain the Plex Video NFO/TMM cutover on Kex: TMM writes metadata, Plex consumes NFO sidecars, and the former Plex exporter remains bootstrap/rollback tooling."
 argument-hint: "Optional: show name, rating key, or plan/apply/verify scope"
 user-invocable: true
 ---
 
 # Plex NFO
 
-Export Plex TV and movie metadata as durable Kodi/Plex-compatible NFO sidecars.
-Treat these files as an offline copy: Plex remains the source of truth, and no
-Plex NFO agent or TMM write-back workflow is enabled by this skill. Do not
-scrape a different provider for the initial snapshot. Reviewed, explicitly
-approved missing-field supplements are an offline-only exception.
+Maintain Plex TV and movie metadata as durable Kodi/Plex-compatible NFO
+sidecars. After cutover, TinyMediaManager is the ongoing metadata authority and
+the official Plex NFO agents are read-only consumers. The former Plex exporter
+is retained for one-time bootstrap/rollback, not routine writes. Do not run it
+against TMM-owned NFOs without an explicit read-only embedding path. Reviewed,
+approved missing-field supplements remain available for bootstrap/rollback.
 
 ## Default Output
 
@@ -81,6 +82,28 @@ an empty job. Verify imported images and crew rather than just API acceptance
 or an idle queue. Check NFO hashes afterward; UI lock/unlock actions can attempt
 NFO writes even without `writeNfo`. Never change file protections to silence
 those writes.
+
+## Native TMM Authority
+
+Run `plex-video/cron/tmm_native_update.py` in `dry-run` mode before applying a
+new schedule. Apply mode submits one ordered command list per TMM module:
+
+1. `update` all configured datasources
+2. `scrape` scope `new`
+3. `writeNfo` scope `new`
+
+The ordered batch is intentional: TMM must retain the `new` set collected by
+`update` in the same command task. Never split it into independent requests,
+replace `new` with `all`, or add rename/cleanup actions to the unattended job.
+The controller verifies the PLEX connector, TMM idle state, Docker network, and
+HTTP API key location; it fails explicitly if another task is active and uses a
+nonblocking process lock.
+
+The versioned `tmm-native-update.cron` definition runs once daily at 04:15 and
+appends non-secret JSON events under
+`/tank/backups/apps/plex-video/nfo-offline-copy/manifest.reports`. Activate the
+cron only after the production Plex NFO-agent switch is verified. Use no
+Plex exporter apply run in the steady-state workflow.
 
 ## Reviewed Missing-Field Supplements
 
@@ -166,7 +189,8 @@ Kex's provisioned host toolchain at
 `/rpool/data/lxc/subvol-108-rootfs/docker/plex-video/nfo-metadata`. The LXC does
 not own the Pillow/MKVToolNix runtime. Manifests, reports, and reviewed
 supplements remain under `/tank/backups/apps/plex-video/nfo-offline-copy`.
-Installing cron is a separate step.
+The steady-state native job is maintained under `plex-video/cron`; the old
+full-library controller is bootstrap/rollback tooling.
 
 The examples retain the durable reviewed-supplement file. If local artwork is
 approved for the entire selected scope, add `--local-artwork` consistently to
@@ -207,7 +231,10 @@ every phase; do not infer whole-library artwork approval from a show pilot.
      --workers 4
    ```
 
-5. Run a separate MKV embedding phase only after the sidecars are stable:
+5. Run a separate MKV embedding phase only after the sidecars are stable. After
+   TMM authority is active, do not use this command until the exporter has an
+   explicit NFO-read-only embedding mode; otherwise it can overwrite TMM-owned
+   sidecars:
 
    ```bash
    python3 /rpool/data/lxc/subvol-108-rootfs/docker/plex-video/nfo-metadata/export_plex_nfo_batch.py \
@@ -240,9 +267,9 @@ to its transient failures with `--retry-failed`; successful items stay checkpoin
    selected local image.
 4. Re-run without `--apply` and require every NFO, image, and Matroska target
    to be `unchanged`.
-5. In TinyMediaManager, update only the reviewed datasource scope, then issue
-   `readNfo` for the selected shows. Do not use `writeNfo` or scraping. Locked
-   shows must be explicitly unlocked for the read and locked again afterward.
+5. For the initial bootstrap only, update the reviewed datasource scope and
+   issue `readNfo` for the selected shows. After cutover, run the native TMM
+   controller instead; never mass-write existing records from an unattended job.
 
 The helper refuses NFO collisions unless `--overwrite` is explicit. Individual
 NFO/image replacements are atomic, but the complete output set is not:
