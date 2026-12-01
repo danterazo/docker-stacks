@@ -1598,12 +1598,26 @@ def attachment_hashes(path, inspection):
     return hashes
 
 
+def chapter_hash(path, inspection):
+    if not inspection.get("chapters"):
+        return None
+    with tempfile.TemporaryDirectory(prefix="plex-nfo-chapters-") as directory:
+        output = Path(directory) / "chapters.xml"
+        subprocess.run(
+            ["mkvextract", str(path), "chapters", str(output)],
+            check=True,
+            capture_output=True,
+        )
+        return file_sha256(output)
+
+
 def media_snapshot(path):
     inspection = mkvmerge_inspect(path)
     stat = path.stat()
     return {
         "identity": matroska_identity(inspection),
         "streams": stream_hash(path),
+        "chapters": chapter_hash(path, inspection),
         "attachments": attachment_hashes(path, inspection),
         "mode": stat.st_mode & 0o7777,
         "uid": stat.st_uid,
@@ -1790,6 +1804,8 @@ def verify_matroska_target(target, before):
         raise RuntimeError(f"Matroska track layout changed: {target.path}")
     if after["streams"] != before["streams"]:
         raise RuntimeError(f"Encoded stream payload changed: {target.path}")
+    if after["chapters"] != before["chapters"]:
+        raise RuntimeError(f"Matroska chapters changed: {target.path}")
     if after["attachments"] != before["attachments"]:
         raise RuntimeError(f"Matroska attachments changed: {target.path}")
     for field in ("mode", "uid", "gid"):

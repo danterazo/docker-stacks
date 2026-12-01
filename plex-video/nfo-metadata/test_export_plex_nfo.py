@@ -1280,6 +1280,43 @@ class PlexNfoExportTests(unittest.TestCase):
                 "http://127.0.0.1:32400/library/metadata/100/thumb/1"
             )
 
+    def test_matroska_snapshot_and_verification_refuse_changed_chapters(self):
+        path = Path("/tmp/sample.mkv")
+        before = {
+            "identity": {},
+            "streams": [],
+            "chapters": "original-chapters",
+            "attachments": [],
+            "mode": 0o644,
+            "uid": 1000,
+            "gid": 1000,
+        }
+        after = dict(before, chapters="changed-chapters")
+        target = mock.Mock(path=path, title="", tags=b"<Tags />\n")
+        with (
+            mock.patch.object(export_plex_nfo, "mkvmerge_inspect", return_value={}),
+            mock.patch.object(export_plex_nfo, "media_snapshot", return_value=after),
+            self.assertRaisesRegex(RuntimeError, "chapters changed"),
+        ):
+            export_plex_nfo.verify_matroska_target(target, before)
+
+        inspection = {"chapters": [{"chapter_id": 1}]}
+        with tempfile.NamedTemporaryFile() as temporary:
+            media = Path(temporary.name)
+            with (
+                mock.patch.object(export_plex_nfo, "mkvmerge_inspect", return_value=inspection),
+                mock.patch.object(export_plex_nfo, "stream_hash", return_value=[]),
+                mock.patch.object(export_plex_nfo, "attachment_hashes", return_value=[]),
+                mock.patch.object(
+                    export_plex_nfo,
+                    "chapter_hash",
+                    return_value="original-chapters",
+                ) as chapter_hash,
+            ):
+                snapshot = export_plex_nfo.media_snapshot(media)
+        chapter_hash.assert_called_once_with(media, inspection)
+        self.assertEqual(snapshot["chapters"], "original-chapters")
+
     def test_matroska_tags_preserve_existing_statistics_and_replace_managed_tag(self):
         existing = b"""<?xml version="1.0"?>
 <Tags>

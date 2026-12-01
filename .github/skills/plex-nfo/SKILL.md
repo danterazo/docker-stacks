@@ -148,9 +148,9 @@ Movies use the corresponding `PLEX_MOVIE_NFO_XML` tag. A multi-episode MKV
 keeps its existing segment title and stores every episode in the JSON and NFO
 payload instead of inventing one title for the combined file.
 
-Before every write it snapshots track identity, chapter identity, attachment
-hashes, file mode/ownership, and FFmpeg encoded-stream hashes. It refuses to
-finish if any of those values change after `mkvpropedit`. Existing
+Before every write it snapshots track identity, an exact extracted chapter XML
+hash, attachment hashes, file mode/ownership, and FFmpeg encoded-stream hashes.
+It refuses to finish if any of those values change after `mkvpropedit`. Existing
 statistics/unknown tags and attachments are retained. Empty legacy Matroska
 tags are discarded because they carry no data and are rejected when rewritten
 by `mkvpropedit`. Non-MKV containers remain NFO-only and are reported as
