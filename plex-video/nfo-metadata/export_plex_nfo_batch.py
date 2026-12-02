@@ -397,11 +397,14 @@ def run_item(args, item, report_directory):
 def select_items(inventory, args):
     sections = set(args.section or [])
     rating_keys = set(args.rating_key or [])
+    excluded_rating_keys = set(args.exclude_rating_key or [])
     result = []
     for item in inventory.get("items", []):
         if sections and item["section_title"] not in sections:
             continue
         if rating_keys and item["rating_key"] not in rating_keys:
+            continue
+        if item["rating_key"] in excluded_rating_keys:
             continue
         result.append(item)
     result.sort(
@@ -423,6 +426,7 @@ def parse_args():
     parser.add_argument("--inventory-only", action="store_true")
     parser.add_argument("--section", action="append")
     parser.add_argument("--rating-key", action="append")
+    parser.add_argument("--exclude-rating-key", action="append")
     parser.add_argument("--max-items", type=int)
     parser.add_argument("--changed-only", action="store_true")
     parser.add_argument("--retry-failed", action="store_true")
@@ -550,6 +554,7 @@ def main():
         "embed_matroska": args.embed_matroska,
         "embed_existing_nfo": args.embed_existing_nfo,
         "local_artwork": args.local_artwork,
+        "excluded_rating_keys": args.exclude_rating_key or [],
         "selected": len(selected),
         "pending": len(pending),
         "skipped": len(skipped),

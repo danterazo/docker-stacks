@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 import export_plex_nfo_batch
 
@@ -34,6 +35,24 @@ class PlexNfoBatchTests(unittest.TestCase):
             export_plex_nfo_batch.inventory_fingerprint(first),
             export_plex_nfo_batch.inventory_fingerprint(changed),
         )
+
+    def test_selection_excludes_protected_rating_key(self):
+        inventory = {
+            "items": [
+                inventory_item(rating_key="100"),
+                inventory_item(rating_key="9277"),
+            ]
+        }
+        args = SimpleNamespace(
+            section=None,
+            rating_key=None,
+            exclude_rating_key=["9277"],
+            max_items=None,
+        )
+
+        selected = export_plex_nfo_batch.select_items(inventory, args)
+
+        self.assertEqual([item["rating_key"] for item in selected], ["100"])
 
     def test_changed_only_skips_unchanged_verified_item(self):
         item = inventory_item()
