@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# stack-local TinyMediaManager helper; supported commands invoke TMM's native API
+
+controller=/docker/plex-video/cron/tmm_native_update.py
+
+usage() {
+	printf '%s\n' \
+		"usage: tmm sync [--dry-run]" \
+		"       tmm update <path-below-media-videos> [--dry-run]" \
+		"       tmm nfo <path-below-media-videos> [--dry-run]"
+}
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+	usage
+	return 0 2>/dev/null || exit 0
+fi
+
+command=${1:-sync}
+shift || true
+case "$command" in
+	sync)
+		mode=apply
+		for arg in "$@"; do
+			case "$arg" in
+				--dry-run) mode=dry-run ;;
+				*) usage >&2; return 2 2>/dev/null || exit 2 ;;
+			esac
+		done
+		exec /usr/bin/python3 "$controller" --operation sync --mode "$mode" \
+			--entity all --timeout-minutes 720
+		;;
+	update|nfo)
+		if [ -z "${1:-}" ]; then
+			usage >&2
+			return 2 2>/dev/null || exit 2
+		fi
+		path=$1
+		shift
+		mode=apply
+		for arg in "$@"; do
+			case "$arg" in
+				--dry-run) mode=dry-run ;;
+				*) usage >&2; return 2 2>/dev/null || exit 2 ;;
+			esac
+		done
+		exec /usr/bin/python3 "$controller" --operation "$command" --mode "$mode" \
+			--path "$path" --timeout-minutes 720
+		;;
+	*)
+		usage >&2
+		return 2 2>/dev/null || exit 2
+		;;
+esac

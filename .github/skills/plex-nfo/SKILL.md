@@ -90,16 +90,21 @@ new schedule. Apply mode submits one ordered command list per TMM module:
 
 1. `update` all configured datasources
 2. `scrape` scope `new`
-3. `writeNfo` scope `new`
+3. `downloadMissingArtwork` scope `new`
+4. `writeNfo` scope `new`
 
 The ordered batch is intentional: TMM must retain the `new` set collected by
 `update` in the same command task. Never split it into independent requests,
 replace `new` with `all`, or add rename/cleanup actions to the unattended job.
 The controller verifies the PLEX connector, TMM idle state, Docker network, and
 HTTP API key location; it fails explicitly if another task is active and uses a
-nonblocking process lock.
+nonblocking process lock. Missing-NFO repair is targeted, not a scheduled full
+rewrite: from `/docker/plex-video`, `tmm nfo <path>` reloads media information,
+downloads missing artwork, and writes only that TMM path. `tmm update <path>` also
+performs a targeted update and scrape. Paths may be relative to `/media/videos`.
+The direnv-controlled `tmm` command is available after entering the stack folder.
 
-The versioned `tmm-native-update.cron` definition runs once daily at 04:15 and
+The versioned `tmm-native-update.cron` definition runs every 15 minutes and
 appends non-secret JSON events under
 `/tank/backups/apps/plex-video/nfo-offline-copy/manifest.reports`. Activate the
 cron only after the production Plex NFO-agent switch is verified. Use no

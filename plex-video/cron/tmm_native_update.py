@@ -218,14 +218,39 @@ class TmmClient:
         )
 
 
-def build_commands(entity: str) -> List[Dict[str, Any]]:
+def build_commands(
+    entity: str,
+    operation: str = 'sync',
+    target_path: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     if entity not in {'movie', 'tvshow'}:
         raise TmmMaintenanceError(f'unsupported TMM entity: {entity}')
-    return [
-        {'action': 'update'},
-        {'action': 'scrape', 'scope': {'name': 'new'}},
-        {'action': 'writeNfo', 'scope': {'name': 'new'}},
-    ]
+    if operation == 'sync' and target_path is None:
+        scope = {'name': 'new'}
+        return [
+            {'action': 'update'},
+            {'action': 'scrape', 'scope': scope},
+            {'action': 'downloadMissingArtwork', 'scope': scope},
+            {'action': 'writeNfo', 'scope': scope},
+        ]
+    if not target_path:
+        raise TmmMaintenanceError(f'{operation} requires a target path')
+    scope = {'name': 'path', 'args': [target_path]}
+    if operation == 'update':
+        return [
+            {'action': 'update', 'scope': scope},
+            {'action': 'scrape', 'scope': scope},
+            {'action': 'reloadMediaInfo', 'scope': scope},
+            {'action': 'downloadMissingArtwork', 'scope': scope},
+            {'action': 'writeNfo', 'scope': scope},
+        ]
+    if operation == 'nfo':
+        return [
+            {'action': 'reloadMediaInfo', 'scope': scope},
+            {'action': 'downloadMissingArtwork', 'scope': scope},
+            {'action': 'writeNfo', 'scope': scope},
+        ]
+    raise TmmMaintenanceError(f'unsupported TMM operation: {operation}')
 
 
 def acquire_lock() -> Any:
@@ -255,13 +280,52 @@ def selected_entities(value: str) -> List[str]:
     return [value]
 
 
+def entity_for_path(path: str) -> str:
+    parts = Path(path).relative_to('/media/videos').parts
+    if not parts:
+        raise TmmMaintenanceError('video path must include a library root')
+    if parts[0] in {'anime', 'sports', 'tv-shows'}:
+        return 'tvshow'
+    if parts[0] in {'anime-movies', 'documentaries', 'movies'}:
+        return 'movie'
+    raise TmmMaintenanceError(f'unknown video library root: {parts[0]}')
+
+
+def normalize_target_path(path: Optional[str]) -> Optional[str]:
+    if path is None:
+        return None
+    candidate = Path(path)
+    if not candidate.is_absolute():
+        candidate = Path('/media/videos') / candidate
+    normalized = Path(os.path.normpath(str(candidate)))
+    try:
+        normalized.relative_to('/media/videos')
+    except ValueError as error:
+        raise TmmMaintenanceError(
+            'target path must be inside /media/videos'
+        ) from error
+    if normalized == Path('/media/videos'):
+        raise TmmMaintenanceError('target path must select a movie or show')
+    return str(normalized)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         '--mode',
-        required=True,
         choices=('apply', 'dry-run'),
+        default='apply',
         help='apply the native workflow or print the approved command plan',
+    )
+    parser.add_argument(
+        '--operation',
+        choices=('sync', 'update', 'nfo'),
+        default='sync',
+        help='native new-only sync or targeted path operation',
+    )
+    parser.add_argument(
+        '--path',
+        help='absolute /media/videos path or relative path below it',
     )
     parser.add_argument(
         '--entity',
@@ -275,6 +339,11 @@ def parse_args() -> argparse.Namespace:
         default=720,
         help='maximum wait per entity workflow',
     )
+    parser.add_argument(
+        '--skip-busy',
+        action='store_true',
+        help='return success without submitting when TMM is busy',
+    )
     return parser.parse_args()
 
 
@@ -285,8 +354,27 @@ def main() -> int:
         client = TmmClient(connection=connection)
         state = client.state()
         if state_is_busy(state=state):
+            if args.skip_busy:
+                print(
+                    json.dumps(
+                        {
+                            'event': 'skipped',
+                            'reason': 'TMM busy',
+                            'state': state,
+                        },
+                        sort_keys=True,
+                    )
+                )
+                return 0
             raise TmmMaintenanceError('TMM is busy before maintenance started')
-        entities = selected_entities(value=args.entity)
+        target_path = normalize_target_path(path=args.path)
+        if args.operation == 'sync' and target_path is not None:
+            raise TmmMaintenanceError('sync does not accept --path')
+        entities = (
+            [entity_for_path(path=target_path)]
+            if target_path is not None
+            else selected_entities(value=args.entity)
+        )
         if args.mode == 'dry-run':
             print(
                 json.dumps(
@@ -294,8 +382,14 @@ def main() -> int:
                         'mode': 'dry-run',
                         'connectors': connection.connectors,
                         'state': state,
+                        'operation': args.operation,
+                        'path': target_path,
                         'entities': {
-                            entity: build_commands(entity=entity)
+                            entity: build_commands(
+                                entity=entity,
+                                operation=args.operation,
+                                target_path=target_path,
+                            )
                             for entity in entities
                         },
                     },
@@ -319,7 +413,11 @@ def main() -> int:
                 flush=True,
             )
             for entity in entities:
-                commands = build_commands(entity=entity)
+                commands = build_commands(
+                    entity=entity,
+                    operation=args.operation,
+                    target_path=target_path,
+                )
                 print(
                     json.dumps(
                         {

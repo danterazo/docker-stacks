@@ -2,4 +2,4 @@ SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 MAILTO=""
 
-15 4 * * * dante /usr/bin/python3 /docker/plex-video/cron/tmm_native_update.py --mode apply --entity all --timeout-minutes 720 >> /tank/backups/apps/plex-video/nfo-offline-copy/manifest.reports/tmm-native-maintenance.log 2>&1
+*/15 * * * * dante /usr/bin/python3 /docker/plex-video/cron/tmm_native_update.py --mode apply --entity all --timeout-minutes 720 --skip-busy >> /tank/backups/apps/plex-video/nfo-offline-copy/manifest.reports/tmm-native-maintenance.log 2>&1
