@@ -3,6 +3,12 @@
 
 controller=/docker/plex-video/cron/tmm_native_update.py
 
+# the lock and scratch directory belong to dante; keep root shells usable
+# without relaxing their ownership guard
+if [ "$(id -u)" -eq 0 ]; then
+	exec runuser -u dante -- "$0" "$@"
+fi
+
 usage() {
 	printf '%s\n' \
 		"usage: tmm sync [--dry-run]" \
