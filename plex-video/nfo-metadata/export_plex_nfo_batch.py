@@ -189,6 +189,7 @@ def should_process(
     *,
     embed_matroska,
     embed_existing_nfo=False,
+    fansub_group=None,
     changed_only,
     mode,
     local_artwork=False,
@@ -203,6 +204,8 @@ def should_process(
     if record.get("embed_matroska") != embed_matroska:
         return True
     if record.get("embed_existing_nfo", False) != embed_existing_nfo:
+        return True
+    if record.get("fansub_group") != fansub_group:
         return True
     if record.get("local_artwork", False) != local_artwork:
         return True
@@ -257,6 +260,7 @@ def compact_record(
     report_path,
     embed_matroska,
     embed_existing_nfo=False,
+    fansub_group=None,
 ):
     nfo_actions = report.get("actions", [])
     matroska_actions = report.get("matroska_actions", [])
@@ -275,6 +279,7 @@ def compact_record(
         "last_run_at": utc_now(),
         "embed_matroska": embed_matroska,
         "embed_existing_nfo": embed_existing_nfo,
+        "fansub_group": fansub_group,
         "local_artwork": report.get("local_artwork", False),
         "supplement_fingerprint": report.get("supplement_fingerprint"),
         "artwork_targets": report.get("artwork_targets", []),
@@ -331,6 +336,8 @@ def exporter_command(args, item):
         command.append("--embed-matroska")
     if args.embed_existing_nfo:
         command.append("--embed-existing-nfo")
+    if args.fansub_group:
+        command.extend(["--fansub-group", args.fansub_group])
     if args.local_artwork:
         command.append("--local-artwork")
     if args.overwrite_artwork:
@@ -371,6 +378,7 @@ def run_item(args, item, report_directory):
                 report_path,
                 args.embed_matroska,
                 args.embed_existing_nfo,
+                args.fansub_group,
             ),
             "error": None,
         }
@@ -388,6 +396,7 @@ def run_item(args, item, report_directory):
                 "last_run_at": utc_now(),
                 "embed_matroska": args.embed_matroska,
                 "embed_existing_nfo": args.embed_existing_nfo,
+                "fansub_group": args.fansub_group,
                 "error": error,
             },
             "error": error,
@@ -436,6 +445,7 @@ def parse_args():
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--embed-matroska", action="store_true")
     parser.add_argument("--embed-existing-nfo", action="store_true")
+    parser.add_argument("--fansub-group")
     parser.add_argument("--local-artwork", action="store_true")
     parser.add_argument("--overwrite-artwork", action="store_true")
     parser.add_argument("--supplements", type=Path)
@@ -473,6 +483,8 @@ def parse_args():
         parser.error("--embed-existing-nfo requires --embed-matroska")
     if args.embed_existing_nfo and (args.local_artwork or args.overwrite_artwork):
         parser.error("--embed-existing-nfo does not permit artwork writes")
+    if args.fansub_group and not args.embed_matroska:
+        parser.error("--fansub-group requires --embed-matroska")
     if not args.exporter.is_file():
         parser.error(f"--exporter does not exist: {args.exporter}")
     return args
@@ -538,6 +550,7 @@ def main():
             item,
             embed_matroska=args.embed_matroska,
             embed_existing_nfo=args.embed_existing_nfo,
+            fansub_group=args.fansub_group,
             changed_only=args.changed_only and args.mode != "verify",
             mode=args.mode,
             local_artwork=args.local_artwork,
@@ -553,6 +566,7 @@ def main():
         "mode": args.mode,
         "embed_matroska": args.embed_matroska,
         "embed_existing_nfo": args.embed_existing_nfo,
+        "fansub_group": args.fansub_group,
         "local_artwork": args.local_artwork,
         "excluded_rating_keys": args.exclude_rating_key or [],
         "selected": len(selected),

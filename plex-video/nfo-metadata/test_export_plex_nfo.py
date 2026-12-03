@@ -1419,6 +1419,114 @@ class PlexNfoExportTests(unittest.TestCase):
             }
             self.assertEqual(values["PLEX_MOVIE_NFO_XML"].encode(), movie_nfo)
 
+    def test_matroska_tag_contains_explicit_fansub_group(self):
+        tag = export_plex_nfo.build_managed_matroska_tag(
+            show_fixture(),
+            episode_fixture("/media/videos/anime/Sample Show/file.mkv"),
+            export_plex_nfo.build_show_nfo(show_fixture()),
+            export_plex_nfo.build_episode_nfo(
+                [episode_fixture("/media/videos/anime/Sample Show/file.mkv")]
+            ),
+            fansub_group="ExampleSubs",
+        )
+
+        values = {
+            simple.findtext("Name"): simple.findtext("String")
+            for simple in tag.findall("Simple")
+        }
+        self.assertEqual(values["FANSUB_GROUP"], "ExampleSubs")
+
+    def test_fansub_group_preserves_existing_before_neighbors(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "episode.mkv"
+            existing = b'''<Tags><Tag><Simple><Name>PLEX_METADATA_SOURCE</Name><String>plex</String></Simple><Simple><Name>FANSUB_GROUP</Name><String>ExistingSubs</String></Simple></Tag></Tags>'''
+
+            group, source = export_plex_nfo.resolve_fansub_group(
+                local_path=path,
+                existing_content=existing,
+                explicit_group="OverrideSubs",
+            )
+            self.assertEqual((group, source), ("OverrideSubs", "explicit"))
+
+            group, source = export_plex_nfo.resolve_fansub_group(
+                local_path=path,
+                existing_content=existing,
+            )
+            self.assertEqual((group, source), ("ExistingSubs", "existing"))
+
+    def test_fansub_group_infers_only_unanimous_neighbors(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            target = directory / "new.mkv"
+            target.write_bytes(b"new")
+            one = directory / "one.mkv"
+            two = directory / "two.mkv"
+            one.write_bytes(b"one")
+            two.write_bytes(b"two")
+            tagged = b'''<Tags><Tag><Simple><Name>PLEX_METADATA_SOURCE</Name><String>plex</String></Simple><Simple><Name>FANSUB_GROUP</Name><String>ExampleSubs</String></Simple></Tag></Tags>'''
+
+            with mock.patch.object(
+                export_plex_nfo,
+                "extract_matroska_tags",
+                return_value=tagged,
+            ):
+                group, source = export_plex_nfo.resolve_fansub_group(
+                    local_path=target,
+                    existing_content=b"<Tags />",
+                )
+
+            self.assertEqual((group, source), ("ExampleSubs", "neighbor"))
+
+    def test_fansub_group_can_prompt_in_interactive_run(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary) / "new.mkv"
+            target.write_bytes(b"new")
+            with (
+                mock.patch.object(
+                    export_plex_nfo.sys.stdin,
+                    "isatty",
+                    return_value=True,
+                ),
+                mock.patch("builtins.input", return_value="PromptSubs"),
+            ):
+                group, source = export_plex_nfo.resolve_fansub_group(
+                    local_path=target,
+                    existing_content=b"<Tags />",
+                    prompt=True,
+                )
+
+            self.assertEqual((group, source), ("PromptSubs", "prompt"))
+
+    def test_fansub_group_refuses_ambiguous_neighbors(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            target = directory / "new.mkv"
+            one = directory / "one.mkv"
+            two = directory / "two.mkv"
+            target.write_bytes(b"new")
+            one.write_bytes(b"one")
+            two.write_bytes(b"two")
+
+            def tags(path):
+                group = "FirstSubs" if path == one else "SecondSubs"
+                return (
+                    f"<Tags><Tag><Simple><Name>PLEX_METADATA_SOURCE</Name>"
+                    f"<String>plex</String></Simple><Simple><Name>FANSUB_GROUP</Name>"
+                    f"<String>{group}</String></Simple></Tag></Tags>"
+                ).encode()
+
+            with mock.patch.object(
+                export_plex_nfo,
+                "extract_matroska_tags",
+                side_effect=tags,
+            ):
+                group, source = export_plex_nfo.resolve_fansub_group(
+                    local_path=target,
+                    existing_content=b"<Tags />",
+                )
+
+            self.assertEqual((group, source), (None, "ambiguous"))
+
     def test_existing_nfo_embedding_refuses_missing_sidecar(self):
         with tempfile.TemporaryDirectory() as temporary:
             missing = Path(temporary) / "missing.nfo"

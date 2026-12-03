@@ -172,6 +172,16 @@ sets the segment title, and embeds:
 - `PLEX_SHOW_CREW_JSON`, or `PLEX_CREW_JSON` for movies, including specific
   jobs, and reviewed-source provenance when supplements apply
 
+For subtitle/fansub attribution, pass `--fansub-group "<group>"`. The value is
+stored as the managed `FANSUB_GROUP` tag. Without an explicit value, the helper
+first preserves the target file's existing group, then infers one only when all
+sibling `.mkv` files in that same directory carrying a managed
+`FANSUB_GROUP` or `SUBTITLE_GROUP` agree. Conflicting or missing neighbors do
+not produce a guess. Direct interactive runs may add
+`--prompt-fansub-group` to ask when inference is unavailable; scheduled and
+batch runs remain noninteractive. Apply a group only to the selected item/path;
+do not pass one value across unrelated releases unless it is correct for all.
+
 Movies use the corresponding `PLEX_MOVIE_NFO_XML` tag. A multi-episode MKV
 keeps its existing segment title and stores every episode in the JSON and NFO
 payload instead of inventing one title for the combined file.

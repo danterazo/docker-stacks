@@ -10,6 +10,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import textwrap
 import time
@@ -20,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Optional
 
 from PIL import Image, UnidentifiedImageError
 
@@ -71,7 +73,7 @@ ARTWORK_EXTENSIONS = {
 }
 MAX_ARTWORK_BYTES = 25_000_000
 CREW_TYPES = ("Director", "Writer", "Producer", "Composer", "Editor", "Camera", "Other")
-EXPORT_FORMAT_VERSION = 3
+EXPORT_FORMAT_VERSION = 4
 COLLECT_PLEX_SCRIPT = r"""
 import base64
 import json
@@ -1223,6 +1225,8 @@ class MatroskaTarget:
     path: Path
     title: str
     tags: bytes
+    fansub_group: Optional[str]
+    fansub_group_source: str
     existing_managed_tag: bool
     unchanged: bool
 
@@ -1291,7 +1295,13 @@ def episode_snapshot(episode):
     }
 
 
-def build_managed_matroska_tag(show, episodes, show_nfo, episode_nfo):
+def build_managed_matroska_tag(
+    show,
+    episodes,
+    show_nfo,
+    episode_nfo,
+    fansub_group=None,
+):
     if isinstance(episodes, dict):
         episodes = [episodes]
     episodes = list(episodes)
@@ -1306,6 +1316,7 @@ def build_managed_matroska_tag(show, episodes, show_nfo, episode_nfo):
     add_matroska_simple(tag, "PLEX_SHOW_RATING_KEY", show.get("ratingKey"))
     add_matroska_simple(tag, "PLEX_SHOW_ORDERING", show.get("showOrdering"))
     add_matroska_simple(tag, "SHOW_TITLE", show.get("title"))
+    add_matroska_simple(tag, "FANSUB_GROUP", fansub_group)
     if crew_members(show):
         add_matroska_simple(
             tag,
@@ -1398,7 +1409,7 @@ def build_managed_matroska_tag(show, episodes, show_nfo, episode_nfo):
     return tag
 
 
-def build_movie_matroska_tag(movie, movie_nfo):
+def build_movie_matroska_tag(movie, movie_nfo, fansub_group=None):
     tag = ET.Element("Tag")
     targets = ET.SubElement(tag, "Targets")
     add_text(targets, "TargetTypeValue", 50)
@@ -1407,6 +1418,7 @@ def build_movie_matroska_tag(movie, movie_nfo):
     add_matroska_simple(tag, "PLEX_METADATA_VERSION", 2)
     add_matroska_simple(tag, "PLEX_MEDIA_KIND", "movie")
     add_matroska_simple(tag, "PLEX_MOVIE_RATING_KEY", movie.get("ratingKey"))
+    add_matroska_simple(tag, "FANSUB_GROUP", fansub_group)
     add_matroska_simple(tag, "TITLE", movie.get("title"))
     add_matroska_simple(tag, "ORIGINAL_TITLE", movie.get("originalTitle"))
     add_matroska_simple(tag, "SUMMARY", movie.get("summary"))
@@ -1474,7 +1486,14 @@ def matroska_tag_signature(root):
     return None
 
 
-def merge_matroska_tags(existing_content, show, episode, show_nfo, episode_nfo):
+def merge_matroska_tags(
+    existing_content,
+    show,
+    episode,
+    show_nfo,
+    episode_nfo,
+    fansub_group=None,
+):
     if existing_content.strip():
         root = ET.fromstring(existing_content)
         if root.tag != "Tags":
@@ -1499,6 +1518,7 @@ def merge_matroska_tags(existing_content, show, episode, show_nfo, episode_nfo):
             episode,
             show_nfo,
             episode_nfo,
+            fansub_group=fansub_group,
         )
     )
     ET.indent(root, space="  ")
@@ -1509,7 +1529,12 @@ def merge_matroska_tags(existing_content, show, episode, show_nfo, episode_nfo):
     )
 
 
-def merge_movie_matroska_tags(existing_content, movie, movie_nfo):
+def merge_movie_matroska_tags(
+    existing_content,
+    movie,
+    movie_nfo,
+    fansub_group=None,
+):
     if existing_content.strip():
         root = ET.fromstring(existing_content)
         if root.tag != "Tags":
@@ -1523,7 +1548,13 @@ def merge_movie_matroska_tags(existing_content, movie, movie_nfo):
             for simple in existing_tag.findall("Simple")
         ):
             root.remove(existing_tag)
-    root.append(build_movie_matroska_tag(movie, movie_nfo))
+    root.append(
+        build_movie_matroska_tag(
+            movie,
+            movie_nfo,
+            fansub_group=fansub_group,
+        )
+    )
     ET.indent(root, space="  ")
     return (
         XML_HEADER
@@ -1682,6 +1713,64 @@ def read_existing_show_nfo(local_path, filesystem_prefix):
     )
 
 
+def managed_fansub_group(existing_content):
+    if not existing_content.strip():
+        return None
+    root = ET.fromstring(existing_content)
+    for tag in root.findall("Tag"):
+        values = {
+            simple.findtext("Name"): simple.findtext("String")
+            for simple in tag.findall("Simple")
+        }
+        if values.get(PLEX_TAG_MARKER) != "plex":
+            continue
+        return values.get("FANSUB_GROUP") or values.get("SUBTITLE_GROUP")
+    return None
+
+
+def resolve_fansub_group(
+    local_path,
+    existing_content,
+    explicit_group=None,
+    prompt=False,
+    directory_cache=None,
+):
+    if explicit_group:
+        value = str(explicit_group).strip()
+        return (value or None, "explicit")
+
+    existing = managed_fansub_group(existing_content)
+    if existing:
+        return existing, "existing"
+
+    cache = directory_cache if directory_cache is not None else {}
+    directory = local_path.parent
+    if directory not in cache:
+        groups = set()
+        for sibling in sorted(directory.glob("*.mkv")):
+            if sibling == local_path:
+                continue
+            try:
+                group = managed_fansub_group(extract_matroska_tags(sibling))
+            except subprocess.CalledProcessError:
+                continue
+            if group:
+                groups.add(group)
+        cache[directory] = groups
+    groups = cache[directory]
+    if len(groups) == 1:
+        return next(iter(groups)), "neighbor"
+    if prompt and sys.stdin.isatty():
+        prompt_text = f"Fansub/subtitle group for {directory}"
+        if groups:
+            prompt_text += f" (neighbors disagree: {', '.join(sorted(groups))})"
+        value = input(f"{prompt_text} (Enter to leave unset): ").strip()
+        if value:
+            cache[directory] = {value}
+            return value, "prompt"
+    return None, "ambiguous" if len(groups) > 1 else "unset"
+
+
 def plan_matroska_targets(
     show,
     episodes,
@@ -1691,9 +1780,12 @@ def plan_matroska_targets(
     artwork_urls,
     missing_media=None,
     embed_existing_nfo=False,
+    fansub_group=None,
+    prompt_fansub_group=False,
 ):
     targets = []
     unsupported = []
+    fansub_cache = {}
     episodes_by_path = {}
     unsupported_by_path = {}
     for episode in episodes:
@@ -1750,12 +1842,20 @@ def plan_matroska_targets(
             show_nfo = build_show_nfo(show, artwork_urls=artwork_urls)
             episode_nfo = build_episode_nfo(grouped)
         existing = extract_matroska_tags(local_path)
+        resolved_group, group_source = resolve_fansub_group(
+            local_path=local_path,
+            existing_content=existing,
+            explicit_group=fansub_group,
+            prompt=prompt_fansub_group,
+            directory_cache=fansub_cache,
+        )
         desired = merge_matroska_tags(
             existing,
             show,
             grouped,
             show_nfo,
             episode_nfo,
+            fansub_group=resolved_group,
         )
         existing_signature = matroska_tag_signature(ET.fromstring(existing))
         desired_signature = matroska_tag_signature(ET.fromstring(desired))
@@ -1767,6 +1867,8 @@ def plan_matroska_targets(
                 path=local_path,
                 title=title,
                 tags=desired,
+                fansub_group=resolved_group,
+                fansub_group_source=group_source,
                 existing_managed_tag=existing_signature is not None,
                 unchanged=(
                     existing_signature == desired_signature
@@ -1785,9 +1887,12 @@ def plan_movie_matroska_targets(
     artwork_urls,
     missing_media=None,
     embed_existing_nfo=False,
+    fansub_group=None,
+    prompt_fansub_group=False,
 ):
     targets = []
     unsupported = []
+    fansub_cache = {}
     for part_path in episode_parts(movie):
         local_path = map_media_path(
             part_path,
@@ -1822,10 +1927,18 @@ def plan_movie_matroska_targets(
             else build_movie_nfo(movie_for_file, artwork_urls=artwork_urls)
         )
         existing = extract_matroska_tags(local_path)
+        resolved_group, group_source = resolve_fansub_group(
+            local_path=local_path,
+            existing_content=existing,
+            explicit_group=fansub_group,
+            prompt=prompt_fansub_group,
+            directory_cache=fansub_cache,
+        )
         desired = merge_movie_matroska_tags(
             existing,
             movie_for_file,
             movie_nfo,
+            fansub_group=resolved_group,
         )
         existing_signature = matroska_tag_signature(ET.fromstring(existing))
         desired_signature = matroska_tag_signature(ET.fromstring(desired))
@@ -1836,6 +1949,8 @@ def plan_movie_matroska_targets(
                 path=local_path,
                 title=title,
                 tags=desired,
+                fansub_group=resolved_group,
+                fansub_group_source=group_source,
                 existing_managed_tag=existing_signature is not None,
                 unchanged=(
                     existing_signature == desired_signature
@@ -1860,7 +1975,12 @@ def validate_matroska_targets(targets, *, overwrite):
             action = "overwrite"
         else:
             action = "embed"
-        actions.append({"path": str(target.path), "action": action})
+        actions.append({
+            "path": str(target.path),
+            "action": action,
+            "fansub_group": target.fansub_group,
+            "fansub_group_source": target.fansub_group_source,
+        })
     return actions
 
 
@@ -2506,6 +2626,8 @@ def parse_args():
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--embed-matroska", action="store_true")
     parser.add_argument("--embed-existing-nfo", action="store_true")
+    parser.add_argument("--fansub-group")
+    parser.add_argument("--prompt-fansub-group", action="store_true")
     parser.add_argument("--embed-workers", type=int, default=2)
     parser.add_argument("--local-artwork", action="store_true")
     parser.add_argument("--overwrite-artwork", action="store_true")
@@ -2524,6 +2646,8 @@ def parse_args():
         parser.error("--embed-existing-nfo requires --embed-matroska")
     if args.embed_existing_nfo and (args.local_artwork or args.overwrite_artwork):
         parser.error("--embed-existing-nfo does not permit artwork writes")
+    if (args.fansub_group or args.prompt_fansub_group) and not args.embed_matroska:
+        parser.error("--fansub-group options require --embed-matroska")
     return args
 
 
@@ -2613,6 +2737,8 @@ def main():
                 artwork_urls=artwork_urls,
                 missing_media=missing_media,
                 embed_existing_nfo=args.embed_existing_nfo,
+                fansub_group=args.fansub_group,
+                prompt_fansub_group=args.prompt_fansub_group,
             )
         else:
             matroska_targets, unsupported_matroska = plan_movie_matroska_targets(
@@ -2622,6 +2748,8 @@ def main():
                 artwork_urls=artwork_urls,
                 missing_media=missing_media,
                 embed_existing_nfo=args.embed_existing_nfo,
+                fansub_group=args.fansub_group,
+                prompt_fansub_group=args.prompt_fansub_group,
             )
         matroska_actions = validate_matroska_targets(
             matroska_targets,
@@ -2694,6 +2822,7 @@ def main():
         "nfo_targets_manifest": nfo_target_manifest(targets),
         "embedded_matroska": args.embed_matroska,
         "embed_existing_nfo": args.embed_existing_nfo,
+        "fansub_group": args.fansub_group,
         "matroska_targets": len(matroska_targets),
         "matroska_unsupported": unsupported_matroska,
         "matroska_actions": matroska_actions,
