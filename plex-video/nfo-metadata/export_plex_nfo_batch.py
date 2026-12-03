@@ -190,6 +190,7 @@ def should_process(
     embed_matroska,
     embed_existing_nfo=False,
     fansub_group=None,
+    media_directories=None,
     changed_only,
     mode,
     local_artwork=False,
@@ -206,6 +207,8 @@ def should_process(
     if record.get("embed_existing_nfo", False) != embed_existing_nfo:
         return True
     if record.get("fansub_group") != fansub_group:
+        return True
+    if record.get("media_directories", []) != sorted(media_directories or []):
         return True
     if record.get("local_artwork", False) != local_artwork:
         return True
@@ -261,6 +264,7 @@ def compact_record(
     embed_matroska,
     embed_existing_nfo=False,
     fansub_group=None,
+    media_directories=None,
 ):
     nfo_actions = report.get("actions", [])
     matroska_actions = report.get("matroska_actions", [])
@@ -280,6 +284,7 @@ def compact_record(
         "embed_matroska": embed_matroska,
         "embed_existing_nfo": embed_existing_nfo,
         "fansub_group": fansub_group,
+        "media_directories": sorted(media_directories or []),
         "local_artwork": report.get("local_artwork", False),
         "supplement_fingerprint": report.get("supplement_fingerprint"),
         "artwork_targets": report.get("artwork_targets", []),
@@ -338,6 +343,8 @@ def exporter_command(args, item):
         command.append("--embed-existing-nfo")
     if args.fansub_group:
         command.extend(["--fansub-group", args.fansub_group])
+    for media_directory in args.media_directory or []:
+        command.extend(["--media-directory", media_directory])
     if args.local_artwork:
         command.append("--local-artwork")
     if args.overwrite_artwork:
@@ -379,6 +386,7 @@ def run_item(args, item, report_directory):
                 args.embed_matroska,
                 args.embed_existing_nfo,
                 args.fansub_group,
+                args.media_directory,
             ),
             "error": None,
         }
@@ -397,6 +405,7 @@ def run_item(args, item, report_directory):
                 "embed_matroska": args.embed_matroska,
                 "embed_existing_nfo": args.embed_existing_nfo,
                 "fansub_group": args.fansub_group,
+                "media_directories": sorted(args.media_directory or []),
                 "error": error,
             },
             "error": error,
@@ -446,6 +455,7 @@ def parse_args():
     parser.add_argument("--embed-matroska", action="store_true")
     parser.add_argument("--embed-existing-nfo", action="store_true")
     parser.add_argument("--fansub-group")
+    parser.add_argument("--media-directory", action="append")
     parser.add_argument("--local-artwork", action="store_true")
     parser.add_argument("--overwrite-artwork", action="store_true")
     parser.add_argument("--supplements", type=Path)
@@ -485,6 +495,8 @@ def parse_args():
         parser.error("--embed-existing-nfo does not permit artwork writes")
     if args.fansub_group and not args.embed_matroska:
         parser.error("--fansub-group requires --embed-matroska")
+    if args.media_directory and not args.embed_matroska:
+        parser.error("--media-directory requires --embed-matroska")
     if not args.exporter.is_file():
         parser.error(f"--exporter does not exist: {args.exporter}")
     return args
@@ -551,6 +563,7 @@ def main():
             embed_matroska=args.embed_matroska,
             embed_existing_nfo=args.embed_existing_nfo,
             fansub_group=args.fansub_group,
+            media_directories=args.media_directory,
             changed_only=args.changed_only and args.mode != "verify",
             mode=args.mode,
             local_artwork=args.local_artwork,
@@ -567,6 +580,7 @@ def main():
         "embed_matroska": args.embed_matroska,
         "embed_existing_nfo": args.embed_existing_nfo,
         "fansub_group": args.fansub_group,
+        "media_directories": sorted(args.media_directory or []),
         "local_artwork": args.local_artwork,
         "excluded_rating_keys": args.exclude_rating_key or [],
         "selected": len(selected),

@@ -73,7 +73,7 @@ ARTWORK_EXTENSIONS = {
 }
 MAX_ARTWORK_BYTES = 25_000_000
 CREW_TYPES = ("Director", "Writer", "Producer", "Composer", "Editor", "Camera", "Other")
-EXPORT_FORMAT_VERSION = 4
+EXPORT_FORMAT_VERSION = 5
 COLLECT_PLEX_SCRIPT = r"""
 import base64
 import json
@@ -2286,6 +2286,51 @@ def tvdb_order_path(show):
     return paths[ordering]
 
 
+def resolve_media_directories(values, filesystem_prefix):
+    root = Path(filesystem_prefix).resolve()
+    selected = set()
+    for value in values or []:
+        path = Path(value)
+        if not path.is_absolute():
+            path = root / path
+        path = path.resolve()
+        try:
+            path.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(
+                f"Selected media directory is outside {root}: {value}"
+            ) from exc
+        if not path.is_dir():
+            raise ValueError(f"Selected media directory does not exist: {path}")
+        selected.add(path)
+    return selected
+
+
+def filter_episodes_by_media_directories(
+    episodes,
+    selected_directories,
+    *,
+    plex_prefix,
+    filesystem_prefix,
+):
+    if not selected_directories:
+        return episodes
+    selected = []
+    for episode in episodes:
+        for part_path in episode_parts(episode):
+            local_path = map_media_path(
+                part_path,
+                plex_prefix=plex_prefix,
+                filesystem_prefix=filesystem_prefix,
+            )
+            if local_path.resolve().parent in selected_directories:
+                selected.append(episode)
+                break
+    if not selected:
+        raise ValueError("Selected media directories contain no Plex episodes")
+    return selected
+
+
 def extract_tvdb_season_posters(page, season_id):
     urls = re.findall(
         r"https://artworks\.thetvdb\.com/[^\s\"'<>]+",
@@ -2627,6 +2672,7 @@ def parse_args():
     parser.add_argument("--embed-matroska", action="store_true")
     parser.add_argument("--embed-existing-nfo", action="store_true")
     parser.add_argument("--fansub-group")
+    parser.add_argument("--media-directory", action="append")
     parser.add_argument("--prompt-fansub-group", action="store_true")
     parser.add_argument("--embed-workers", type=int, default=2)
     parser.add_argument("--local-artwork", action="store_true")
@@ -2648,12 +2694,18 @@ def parse_args():
         parser.error("--embed-existing-nfo does not permit artwork writes")
     if (args.fansub_group or args.prompt_fansub_group) and not args.embed_matroska:
         parser.error("--fansub-group options require --embed-matroska")
+    if args.media_directory and not args.embed_matroska:
+        parser.error("--media-directory requires --embed-matroska")
     return args
 
 
 def main():
     args = parse_args()
     missing_media = []
+    selected_directories = resolve_media_directories(
+        args.media_directory,
+        args.filesystem_prefix,
+    )
     if args.show_rating_key:
         item_type = "show"
         item, episodes, artwork_urls, unresolved_artwork, images = fetch_show(
@@ -2665,6 +2717,12 @@ def main():
             episode_workers=args.episode_workers,
             local_artwork=args.local_artwork,
             supplements=args.supplements,
+        )
+        episodes = filter_episodes_by_media_directories(
+            episodes,
+            selected_directories,
+            plex_prefix=args.plex_prefix,
+            filesystem_prefix=args.filesystem_prefix,
         )
         show_roots, targets, media_paths = build_plan(
             item,
@@ -2823,6 +2881,7 @@ def main():
         "embedded_matroska": args.embed_matroska,
         "embed_existing_nfo": args.embed_existing_nfo,
         "fansub_group": args.fansub_group,
+        "media_directories": sorted(str(path) for path in selected_directories),
         "matroska_targets": len(matroska_targets),
         "matroska_unsupported": unsupported_matroska,
         "matroska_actions": matroska_actions,

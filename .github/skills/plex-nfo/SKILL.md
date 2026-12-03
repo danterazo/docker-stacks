@@ -196,6 +196,12 @@ not produce a guess. Direct interactive runs may add
 `--prompt-fansub-group` to ask when inference is unavailable; scheduled and
 batch runs remain noninteractive. Apply a group only to the selected item/path;
 do not pass one value across unrelated releases unless it is correct for all.
+For one Plex rating key that contains multiple independently attributed
+release directories, repeat `--media-directory <exact-local-directory>` to
+limit NFO and MKV planning to those directories. Relative paths are resolved
+below the configured filesystem prefix, and every directory must remain within
+that root. The batch manifest records the selected directories so
+`--changed-only` reruns when the scope changes.
 
 Movies use the corresponding `PLEX_MOVIE_NFO_XML` tag. A multi-episode MKV
 keeps its existing segment title and stores every episode in the JSON and NFO
@@ -276,6 +282,10 @@ every phase; do not infer whole-library artwork approval from a show pilot.
      --embed-existing-nfo \
      --workers 1
    ```
+
+For a mixed-group series, make one reviewed run per rating key/group and add
+one or more `--media-directory` options for the exact homogeneous release
+folders. Do not pass a group across the unfiltered rating key.
 
 `apply` deliberately requires `--overwrite`. Use `--changed-only` for
 incremental runs. The manifest compares Plex inventory fingerprints, file

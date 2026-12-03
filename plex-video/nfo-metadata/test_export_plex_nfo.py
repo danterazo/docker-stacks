@@ -1373,6 +1373,44 @@ class PlexNfoExportTests(unittest.TestCase):
                 episode_nfo,
             )
 
+    def test_filter_episodes_by_exact_media_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            selected = root / "anime/Sample Show/S1"
+            other = root / "anime/Sample Show/S2"
+            selected.mkdir(parents=True)
+            other.mkdir(parents=True)
+            episodes = [
+                episode_fixture(
+                    "/media/videos/anime/Sample Show/S1/episode-1.mkv"
+                ),
+                episode_fixture(
+                    "/media/videos/anime/Sample Show/S2/episode-2.mkv"
+                ),
+            ]
+
+            filtered = export_plex_nfo.filter_episodes_by_media_directories(
+                episodes,
+                {selected.resolve()},
+                plex_prefix="/media/videos",
+                filesystem_prefix=str(root),
+            )
+
+            self.assertEqual(len(filtered), 1)
+            self.assertEqual(
+                export_plex_nfo.episode_parts(filtered[0]),
+                ["/media/videos/anime/Sample Show/S1/episode-1.mkv"],
+            )
+
+    def test_resolve_media_directories_rejects_outside_root(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.assertRaisesRegex(ValueError, "outside"):
+                export_plex_nfo.resolve_media_directories(
+                    [str(root.parent)],
+                    str(root),
+                )
+
     def test_movie_matroska_plan_uses_existing_nfo(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
