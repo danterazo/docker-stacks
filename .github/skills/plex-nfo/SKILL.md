@@ -1,18 +1,20 @@
 ---
 name: plex-nfo
-description: "Maintain the Plex Video NFO/TMM cutover on Kex: TMM writes metadata, Plex consumes NFO sidecars, and the former Plex exporter remains bootstrap/rollback tooling."
+description: "Maintain Plex Video online authority and TMM's offline metadata sidecars on Kex, including NFO/theme/artwork snapshots and optional embedding."
 argument-hint: "Optional: show name, rating key, or plan/apply/verify scope"
 user-invocable: true
 ---
 
 # Plex NFO
 
-Maintain Plex TV and movie metadata as durable Kodi/Plex-compatible NFO
-sidecars. After cutover, TinyMediaManager is the ongoing metadata authority and
-the official Plex NFO agents are read-only consumers. The former Plex exporter
-is retained for one-time bootstrap/rollback, not routine writes. Do not run it
-against TMM-owned NFOs without an explicit read-only embedding path. Reviewed,
-approved missing-field supplements remain available for bootstrap/rollback.
+Maintain Plex TV and movie metadata with Plex online agents authoritative.
+TinyMediaManager remains an offline browse/NFO copy; it uses TMDb in the free
+version because TVDB artwork/metadata scraping requires TMM Pro. The active
+Plex video libraries use `tv.plex.agents.series` and `tv.plex.agents.movie` with
+local assets enabled. They do not use the NFO agents, so TMM-owned sidecars do
+not override Plex metadata. The former Plex exporter remains available for
+exact offline snapshots and rollback, and optional embedding must use an
+explicit read-only sidecar path.
 
 ## Default Output
 
@@ -83,7 +85,7 @@ or an idle queue. Check NFO hashes afterward; UI lock/unlock actions can attempt
 NFO writes even without `writeNfo`. Never change file protections to silence
 those writes.
 
-## Native TMM Authority
+## Native TMM Offline Copy
 
 Run `plex-video/cron/tmm_native_update.py` in `dry-run` mode before applying a
 new schedule. Apply mode submits one ordered command list per TMM module:
@@ -91,7 +93,8 @@ new schedule. Apply mode submits one ordered command list per TMM module:
 1. `update` all configured datasources
 2. `scrape` scope `new`
 3. `downloadMissingArtwork` scope `new`
-4. `writeNfo` scope `new`
+4. `downloadTheme` scope `new` with `onlyMissing: true` for TV shows
+5. `writeNfo` scope `new`
 
 The ordered batch is intentional: TMM must retain the `new` set collected by
 `update` in the same command task. Never split it into independent requests,
@@ -107,8 +110,8 @@ The direnv-controlled `tmm` command is available after entering the stack folder
 The versioned `tmm-native-update.cron` definition runs every 15 minutes and
 appends non-secret JSON events under
 `/tank/backups/apps/plex-video/nfo-offline-copy/manifest.reports`. Activate the
-cron only after the production Plex NFO-agent switch is verified. Use no
-Plex exporter apply run in the steady-state workflow.
+cron only after verifying Plex's online agent switch. The cron maintains the
+offline TMM copy; it does not select Plex metadata.
 
 Manual `tmm sync`, `tmm update PATH`, and `tmm nfo PATH` calls stream native
 TMM log details: datasource updates are yellow, while fresh/scraped items and
@@ -117,6 +120,10 @@ new-item, metadata, artwork, and duration counts. TMM does not emit per-file
 NFO names, so the output reports NFO completion for the selected scope instead
 of claiming an itemized write list. Cron keeps machine-readable JSON output and
 does not write terminal color codes into the maintenance log.
+
+Missing-only theme download preserves existing `theme.*` files, including
+custom edits. The command applies only to TV shows; movie workflows do not
+request TV theme downloads.
 
 ## Reviewed Missing-Field Supplements
 

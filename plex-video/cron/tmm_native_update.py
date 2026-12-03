@@ -447,23 +447,41 @@ def build_commands(
         raise TmmMaintenanceError(f'unsupported TMM entity: {entity}')
     if operation == 'sync' and target_path is None:
         scope = {'name': 'new'}
-        return [
+        commands = [
             {'action': 'update'},
             {'action': 'scrape', 'scope': scope},
             {'action': 'downloadMissingArtwork', 'scope': scope},
-            {'action': 'writeNfo', 'scope': scope},
         ]
+        if entity == 'tvshow':
+            commands.append(
+                {
+                    'action': 'downloadTheme',
+                    'scope': scope,
+                    'args': {'onlyMissing': True},
+                }
+            )
+        commands.append({'action': 'writeNfo', 'scope': scope})
+        return commands
     if not target_path:
         raise TmmMaintenanceError(f'{operation} requires a target path')
     scope = {'name': 'path', 'args': [target_path]}
     if operation == 'update':
-        return [
+        commands = [
             {'action': 'update', 'scope': scope},
             {'action': 'scrape', 'scope': scope},
             {'action': 'reloadMediaInfo', 'scope': scope},
             {'action': 'downloadMissingArtwork', 'scope': scope},
-            {'action': 'writeNfo', 'scope': scope},
         ]
+        if entity == 'tvshow':
+            commands.append(
+                {
+                    'action': 'downloadTheme',
+                    'scope': scope,
+                    'args': {'onlyMissing': True},
+                }
+            )
+        commands.append({'action': 'writeNfo', 'scope': scope})
+        return commands
     if operation == 'nfo':
         return [
             {'action': 'reloadMediaInfo', 'scope': scope},

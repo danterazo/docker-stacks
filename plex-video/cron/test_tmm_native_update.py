@@ -24,8 +24,42 @@ class TmmNativeUpdateTests(unittest.TestCase):
                 {'action': 'update'},
                 {'action': 'scrape', 'scope': {'name': 'new'}},
                 {'action': 'downloadMissingArtwork', 'scope': {'name': 'new'}},
+                {
+                    'action': 'downloadTheme',
+                    'scope': {'name': 'new'},
+                    'args': {'onlyMissing': True},
+                },
                 {'action': 'writeNfo', 'scope': {'name': 'new'}},
             ],
+        )
+
+    def test_movie_sync_does_not_download_themes(self):
+        self.assertNotIn(
+            'downloadTheme',
+            [
+                command['action']
+                for command in tmm_native_update.build_commands(
+                    entity='movie'
+                )
+            ],
+        )
+
+    def test_targeted_tvshow_update_downloads_only_missing_theme(self):
+        commands = tmm_native_update.build_commands(
+            entity='tvshow',
+            operation='update',
+            target_path='/media/videos/tv-shows/Example Show',
+        )
+        self.assertIn(
+            {
+                'action': 'downloadTheme',
+                'scope': {
+                    'name': 'path',
+                    'args': ['/media/videos/tv-shows/Example Show'],
+                },
+                'args': {'onlyMissing': True},
+            },
+            commands,
         )
 
     def test_scan_log_event_is_reported_as_update(self):
