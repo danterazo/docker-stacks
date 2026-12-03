@@ -33,7 +33,7 @@ case "$command" in
 			esac
 		done
 		exec /usr/bin/python3 "$controller" --operation sync --mode "$mode" \
-			--entity all --timeout-minutes 720
+			--entity all --timeout-minutes 720 --output human
 		;;
 	update|nfo)
 		if [ -z "${1:-}" ]; then
@@ -50,7 +50,7 @@ case "$command" in
 			esac
 		done
 		exec /usr/bin/python3 "$controller" --operation "$command" --mode "$mode" \
-			--path "$path" --timeout-minutes 720
+			--path "$path" --timeout-minutes 720 --output human
 		;;
 	*)
 		usage >&2

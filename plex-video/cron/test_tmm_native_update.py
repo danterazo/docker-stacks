@@ -28,6 +28,50 @@ class TmmNativeUpdateTests(unittest.TestCase):
             ],
         )
 
+    def test_scan_log_event_is_reported_as_update(self):
+        self.assertEqual(
+            tmm_native_update.parse_tmm_log_event(
+                'INFO - Starting "update data sources" on datasource: '
+                '/media/videos/anime'
+            ),
+            {'kind': 'scan', 'path': '/media/videos/anime'},
+        )
+
+    def test_fresh_scrape_log_event_names_item_and_provider(self):
+        self.assertEqual(
+            tmm_native_update.parse_tmm_log_event(
+                "INFO - Scraping episode 'Pilot' (S1 E1) with 'tmdb'"
+            ),
+            {
+                'kind': 'fresh',
+                'item': "episode 'Pilot' (S1 E1)",
+                'provider': 'tmdb',
+            },
+        )
+
+    def test_human_download_output_uses_blue(self):
+        self.assertEqual(
+            tmm_native_update.format_human_line(
+                label='DOWNLOAD',
+                message='artwork requested for 2 TV shows',
+                use_color=True,
+            ),
+            (
+                '\033[34m[DOWNLOAD] artwork requested for 2 TV shows'
+                '\033[0m'
+            ),
+        )
+
+    def test_human_update_output_uses_yellow(self):
+        self.assertEqual(
+            tmm_native_update.format_human_line(
+                label='UPDATE',
+                message='scanning /media/videos/anime',
+                use_color=True,
+            ),
+            '\033[33m[UPDATE] scanning /media/videos/anime\033[0m',
+        )
+
     def test_targeted_nfo_refresh_never_scrapes(self):
         commands = tmm_native_update.build_commands(
             entity='tvshow',

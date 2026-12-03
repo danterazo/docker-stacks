@@ -5,6 +5,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -13,13 +14,17 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 TMM_CONTAINER = 'tinymediamanager'
 TMM_NETWORK = 'plex-video-net'
 TMM_DATA_ROOT = Path('/docker/plex-video/data/tinymediamanager')
 SCRATCH_DIRECTORY = Path('/tmp/ai')
 LOCK_PATH = SCRATCH_DIRECTORY / 'tmm-native-update.lock'
+TMM_LOG_PATH = TMM_DATA_ROOT / 'logs' / 'tmm.log'
+YELLOW = '\033[33m'
+BLUE = '\033[34m'
+RESET = '\033[0m'
 
 
 class TmmMaintenanceError(RuntimeError):
@@ -31,6 +36,188 @@ class TmmConnection:
     base_url: str
     api_key: str
     connectors: Dict[str, str]
+
+
+@dataclass
+class TmmOutputSummary:
+    datasources: int = 0
+    new_movies: int = 0
+    fresh_items: int = 0
+    artwork_targets: int = 0
+
+
+def format_human_line(label: str, message: str, use_color: bool) -> str:
+    color = BLUE if label in {'NEW', 'FRESH', 'DOWNLOAD'} else YELLOW
+    rendered = f'[{label}] {message}'
+    if not use_color:
+        return rendered
+    return f'{color}{rendered}{RESET}'
+
+
+def parse_tmm_log_event(line: str) -> Optional[Dict[str, Any]]:
+    match = re.search(
+        r'Starting "update data sources" on datasource: '
+        r'(?P<path>/media/videos/\S+)',
+        line,
+    )
+    if match:
+        return {'kind': 'scan', 'path': match.group('path')}
+
+    match = re.search(r'New movies found: (?P<count>\d+)', line)
+    if match:
+        return {'kind': 'new_movies', 'count': int(match.group('count'))}
+
+    match = re.search(
+        r" - Scraping (?P<item>.+?) with '(?P<provider>[^']+)'",
+        line,
+    )
+    if match:
+        return {
+            'kind': 'fresh',
+            'item': match.group('item').strip(),
+            'provider': match.group('provider'),
+        }
+
+    match = re.search(
+        r"Getting missing artwork for '(?P<count>\d+)' "
+        r'(?P<entity>movies|TV shows)',
+        line,
+    )
+    if match:
+        return {
+            'kind': 'artwork',
+            'count': int(match.group('count')),
+            'entity': match.group('entity'),
+        }
+
+    match = re.search(
+        r'Finished updating data sources :\) - took '
+        r'(?P<duration>[0-9:. ]+ms)',
+        line,
+    )
+    if match:
+        return {
+            'kind': 'scan_complete',
+            'duration': match.group('duration').strip(),
+        }
+    return None
+
+
+class TmmHumanReporter:
+    def __init__(
+        self,
+        entity: str,
+        operation: str,
+        target_path: Optional[str],
+    ) -> None:
+        self.entity = entity
+        self.operation = operation
+        self.target_path = target_path
+        self.summary = TmmOutputSummary()
+        self.current_datasource: Optional[str] = None
+        self.use_color = sys.stdout.isatty()
+        try:
+            self.offset = TMM_LOG_PATH.stat().st_size
+            self.log_available = True
+        except OSError as error:
+            self.offset = 0
+            self.log_available = False
+            self.print_line('UPDATE', f'TMM detail log unavailable: {error}')
+
+    def print_line(self, label: str, message: str) -> None:
+        print(
+            format_human_line(
+                label=label,
+                message=message,
+                use_color=self.use_color,
+            ),
+            flush=True,
+        )
+
+    def drain_log(self) -> None:
+        if not self.log_available:
+            return
+        try:
+            current_size = TMM_LOG_PATH.stat().st_size
+            if current_size < self.offset:
+                self.offset = 0
+            with TMM_LOG_PATH.open(
+                mode='r',
+                encoding='utf-8',
+                errors='replace',
+            ) as log:
+                log.seek(self.offset)
+                lines = log.readlines()
+                self.offset = log.tell()
+        except OSError as error:
+            self.log_available = False
+            self.print_line(
+                'UPDATE',
+                f'TMM detail log became unavailable: {error}',
+            )
+            return
+        for line in lines:
+            self.process_line(line=line)
+
+    def process_line(self, line: str) -> None:
+        event = parse_tmm_log_event(line=line)
+        if not event:
+            return
+        kind = event['kind']
+        if kind == 'scan':
+            self.current_datasource = event['path']
+            self.summary.datasources += 1
+            self.print_line('UPDATE', f'scanning {event["path"]}')
+        elif kind == 'new_movies' and event['count'] > 0:
+            self.summary.new_movies += event['count']
+            location = self.current_datasource or 'movie datasources'
+            self.print_line(
+                'NEW',
+                f'{event["count"]} movie(s) in {location}',
+            )
+        elif kind == 'fresh':
+            self.summary.fresh_items += 1
+            self.print_line(
+                'FRESH',
+                f'{event["item"]} via {event["provider"]}',
+            )
+        elif kind == 'artwork':
+            self.summary.artwork_targets += event['count']
+            if event['count']:
+                self.print_line(
+                    'DOWNLOAD',
+                    f'artwork requested for '
+                    f'{event["count"]} {event["entity"]}',
+                )
+            else:
+                self.print_line(
+                    'DOWNLOAD',
+                    f'no missing artwork for {event["entity"]}',
+                )
+        elif kind == 'scan_complete':
+            self.print_line(
+                'UPDATE',
+                f'datasource scan took {event["duration"]}',
+            )
+
+    def finish(self, duration_seconds: float) -> None:
+        scope = self.target_path or 'all new items'
+        self.print_line(
+            'UPDATE',
+            (
+                f'{self.entity} {self.operation} completed for {scope}; '
+                f'{self.summary.datasources} datasource(s), '
+                f'{self.summary.new_movies} new movie(s), '
+                f'{self.summary.fresh_items} metadata item(s), '
+                f'{self.summary.artwork_targets} artwork target(s), '
+                f'{duration_seconds:.1f}s'
+            ),
+        )
+        self.print_line(
+            'UPDATE',
+            'TMM completed writeNFO for its selected scope; '
+            'TMM does not report per-file NFO names',
+        )
 
 
 def run_json(command: List[str]) -> Dict[str, Any]:
@@ -196,11 +383,17 @@ class TmmClient:
                 f'TMM did not prepare {endpoint} commands: {response.get("message")}'
             )
 
-    def wait_idle(self, timeout_minutes: int) -> Dict[str, Any]:
+    def wait_idle(
+        self,
+        timeout_minutes: int,
+        on_poll: Optional[Callable[[], None]] = None,
+    ) -> Dict[str, Any]:
         deadline = time.monotonic() + timeout_minutes * 60
         observed_work = False
         idle_polls = 0
         while time.monotonic() < deadline:
+            if on_poll is not None:
+                on_poll()
             state = self.state()
             busy = state_is_busy(state=state)
             if busy:
@@ -344,6 +537,12 @@ def parse_args() -> argparse.Namespace:
         action='store_true',
         help='return success without submitting when TMM is busy',
     )
+    parser.add_argument(
+        '--output',
+        choices=('json', 'human'),
+        default='json',
+        help='emit machine-readable events or live human-readable progress',
+    )
     return parser.parse_args()
 
 
@@ -401,64 +600,105 @@ def main() -> int:
         lock = acquire_lock()
         try:
             started = time.time()
-            print(
-                json.dumps(
-                    {
-                        'event': 'started',
-                        'epoch': started,
-                        'entities': entities,
-                    },
-                    sort_keys=True,
-                ),
-                flush=True,
-            )
+            if args.output == 'json':
+                print(
+                    json.dumps(
+                        {
+                            'event': 'started',
+                            'epoch': started,
+                            'entities': entities,
+                        },
+                        sort_keys=True,
+                    ),
+                    flush=True,
+                )
+            else:
+                print(
+                    f'TMM {args.operation} starting for '
+                    f'{", ".join(entities)}',
+                    flush=True,
+                )
             for entity in entities:
                 commands = build_commands(
                     entity=entity,
                     operation=args.operation,
                     target_path=target_path,
                 )
-                print(
-                    json.dumps(
-                        {
-                            'event': 'submitting',
-                            'entity': entity,
-                            'commands': commands,
-                        },
-                        sort_keys=True,
-                    ),
-                    flush=True,
-                )
+                reporter = None
+                if args.output == 'json':
+                    print(
+                        json.dumps(
+                            {
+                                'event': 'submitting',
+                                'entity': entity,
+                                'commands': commands,
+                            },
+                            sort_keys=True,
+                        ),
+                        flush=True,
+                    )
+                else:
+                    reporter = TmmHumanReporter(
+                        entity=entity,
+                        operation=args.operation,
+                        target_path=target_path,
+                    )
+                    reporter.print_line(
+                        'UPDATE',
+                        f'submitting {entity} workflow',
+                    )
+                entity_started = time.monotonic()
                 client.submit(endpoint=entity, commands=commands)
                 final_state = client.wait_idle(
-                    timeout_minutes=args.timeout_minutes
+                    timeout_minutes=args.timeout_minutes,
+                    on_poll=(
+                        reporter.drain_log
+                        if reporter is not None
+                        else None
+                    ),
                 )
+                if reporter is not None:
+                    reporter.drain_log()
+                    reporter.finish(
+                        duration_seconds=time.monotonic() - entity_started
+                    )
+                else:
+                    print(
+                        json.dumps(
+                            {
+                                'event': 'completed',
+                                'entity': entity,
+                                'state': final_state,
+                            },
+                            sort_keys=True,
+                        ),
+                        flush=True,
+                    )
+            duration_seconds = time.time() - started
+            if args.output == 'json':
                 print(
                     json.dumps(
                         {
-                            'event': 'completed',
-                            'entity': entity,
-                            'state': final_state,
+                            'event': 'finished',
+                            'duration_seconds': round(duration_seconds, 3),
                         },
                         sort_keys=True,
                     ),
                     flush=True,
                 )
-            print(
-                json.dumps(
-                    {
-                        'event': 'finished',
-                        'duration_seconds': round(time.time() - started, 3),
-                    },
-                    sort_keys=True,
-                ),
-                flush=True,
-            )
+            else:
+                print(f'TMM finished in {duration_seconds:.1f}s', flush=True)
             return 0
         finally:
             lock.close()
     except TmmMaintenanceError as error:
-        print(json.dumps({'event': 'failed', 'error': str(error)}), file=sys.stderr)
+        if args.output == 'human':
+            print(f'TMM failed: {error}', file=sys.stderr)
+        else:
+            print(
+                json.dumps({'event': 'failed', 'error': str(error)}),
+                file=sys.stderr,
+            )
         return 1
 
 

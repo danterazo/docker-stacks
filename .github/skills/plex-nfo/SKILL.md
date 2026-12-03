@@ -110,6 +110,14 @@ appends non-secret JSON events under
 cron only after the production Plex NFO-agent switch is verified. Use no
 Plex exporter apply run in the steady-state workflow.
 
+Manual `tmm sync`, `tmm update PATH`, and `tmm nfo PATH` calls stream native
+TMM log details: datasource updates are yellow, while fresh/scraped items and
+missing-artwork downloads are blue. They finish with aggregate datasource,
+new-item, metadata, artwork, and duration counts. TMM does not emit per-file
+NFO names, so the output reports NFO completion for the selected scope instead
+of claiming an itemized write list. Cron keeps machine-readable JSON output and
+does not write terminal color codes into the maintenance log.
+
 ## Reviewed Missing-Field Supplements
 
 Use `--supplements PATH` for a durable JSON file after approval of the source
