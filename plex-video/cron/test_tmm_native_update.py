@@ -62,6 +62,24 @@ class TmmNativeUpdateTests(unittest.TestCase):
             ),
         )
 
+    def test_download_library_name_is_capitalized_and_orange(self):
+        self.assertEqual(
+            tmm_native_update.display_tmm_entity(entity='TV shows'),
+            'TV Shows',
+        )
+        self.assertEqual(
+            tmm_native_update.format_human_line(
+                label='DOWNLOAD',
+                message='artwork requested for 2 TV Shows',
+                use_color=True,
+                orange_text='TV Shows',
+            ),
+            (
+                '\033[34m[DOWNLOAD] artwork requested for 2 '
+                '\033[38;2;255;158;100mTV Shows\033[34m\033[0m'
+            ),
+        )
+
     def test_human_update_output_uses_yellow(self):
         self.assertEqual(
             tmm_native_update.format_human_line(

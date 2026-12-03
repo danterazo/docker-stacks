@@ -24,6 +24,7 @@ LOCK_PATH = SCRATCH_DIRECTORY / 'tmm-native-update.lock'
 TMM_LOG_PATH = TMM_DATA_ROOT / 'logs' / 'tmm.log'
 YELLOW = '\033[33m'
 BLUE = '\033[34m'
+ORANGE = '\033[38;2;255;158;100m'
 RESET = '\033[0m'
 
 
@@ -46,12 +47,33 @@ class TmmOutputSummary:
     artwork_targets: int = 0
 
 
-def format_human_line(label: str, message: str, use_color: bool) -> str:
+def format_human_line(
+    label: str,
+    message: str,
+    use_color: bool,
+    orange_text: Optional[str] = None,
+) -> str:
     color = BLUE if label in {'NEW', 'FRESH', 'DOWNLOAD'} else YELLOW
     rendered = f'[{label}] {message}'
     if not use_color:
         return rendered
-    return f'{color}{rendered}{RESET}'
+    if orange_text is None:
+        return f'{color}{rendered}{RESET}'
+    prefix, separator, suffix = rendered.rpartition(orange_text)
+    if not separator:
+        return f'{color}{rendered}{RESET}'
+    return (
+        f'{color}{prefix}{ORANGE}{orange_text}'
+        f'{color}{suffix}{RESET}'
+    )
+
+
+def display_tmm_entity(entity: str) -> str:
+    labels = {
+        'movies': 'Movies',
+        'TV shows': 'TV Shows',
+    }
+    return labels.get(entity, entity.title())
 
 
 def parse_tmm_log_event(line: str) -> Optional[Dict[str, Any]]:
@@ -183,17 +205,22 @@ class TmmHumanReporter:
             )
         elif kind == 'artwork':
             self.summary.artwork_targets += event['count']
+            entity = display_tmm_entity(entity=event['entity'])
             if event['count']:
-                self.print_line(
-                    'DOWNLOAD',
-                    f'artwork requested for '
-                    f'{event["count"]} {event["entity"]}',
+                message = (
+                    f'artwork requested for {event["count"]} {entity}'
                 )
             else:
-                self.print_line(
-                    'DOWNLOAD',
-                    f'no missing artwork for {event["entity"]}',
-                )
+                message = f'no missing artwork for {entity}'
+            print(
+                format_human_line(
+                    label='DOWNLOAD',
+                    message=message,
+                    use_color=self.use_color,
+                    orange_text=entity,
+                ),
+                flush=True,
+            )
         elif kind == 'scan_complete':
             self.print_line(
                 'UPDATE',
