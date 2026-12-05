@@ -19,18 +19,21 @@ export function readBest(summary) {
 	return difficulty(summary.SUMMARY?.[0]?.["Best Share"]);
 }
 
-export function readXmrBest(summary) {
-	if (summary?.kind !== "miner" || !Array.isArray(summary.results?.best)) {
-		throw new Error("XMRig summary did not contain results");
+export function readXmrBest(summary, workerName) {
+	if (!Array.isArray(summary?.workers)) {
+		throw new Error("XMRig Proxy workers response did not contain workers");
 	}
-	return summary.results.best.reduce((highest, value) => {
-		const candidate = difficulty(value);
-		return candidate > highest ? candidate : highest;
-	}, 0n);
+	const worker = summary.workers.find((row) => row?.[0] === workerName);
+	if (!worker) {
+		throw new Error(`XMRig Proxy worker not found: ${workerName}`);
+	}
+	const accepted = difficulty(worker[3]);
+	const lastDifficulty = difficulty(worker[6]);
+	return accepted > 0n ? lastDifficulty : 0n;
 }
 
 export function readMinerBest(miner, summary) {
-	return miner.type === "xmrig" ? readXmrBest(summary) : readBest(summary);
+	return miner.type === "xmrig" ? readXmrBest(summary, miner.workerName) : readBest(summary);
 }
 
 export function formatDifficulty(value) {
@@ -70,8 +73,8 @@ export function formatRecordMessage(miner, previous, best, details = {}) {
 	}
 	const width = Math.max(...fields.map(([label]) => label.length)) + 2;
 	const block = fields.map(([label, value]) => `${`${label}:`.padEnd(width)}${clean(value)}`).join("\n");
-	const networkLabel = details.coin ? ` (${clean(coin)} Network: ${network})` : "";
-	const headline = noShare ? "Solo share status" : "New best difficulty found!";
+	const networkLabel = details.coin ? ` (${clean(coin)} ${details.synthetic ? "Stats" : "Network"}: ${network})` : "";
+	const headline = noShare ? "Solo share status" : details.synthetic ? "New synthetic stats difficulty found!" : "New best difficulty found!";
 	return `\u{1F4C8} ${headline}\nDiff: **${formatDifficulty(best)}**${networkLabel}\n\`\`\`text\n${block}\n\`\`\``;
 }
 
@@ -172,8 +175,8 @@ export async function main() {
 		if (!process.env[miner.pushTokenEnv]) {
 			throw new Error(`Missing Push token for ${miner.name}`);
 		}
-		if (miner.type === "xmrig" && !process.env[miner.tokenEnv]) {
-			throw new Error(`Missing API token for ${miner.name}`);
+		if (miner.type === "xmrig" && (!process.env[miner.tokenEnv] || !miner.workerName)) {
+			throw new Error(`Missing API token or worker name for ${miner.name}`);
 		}
 	}
 	const statePath = "/records/state.json";
@@ -215,8 +218,7 @@ export async function main() {
 	};
 	const describe = async (miner, best) => {
 		if (miner.type === "xmrig") {
-			const summaryResult = await summary(miner);
-			return { hostname: summaryResult.id, coin: "XMR", poolHost: summaryResult.connection?.pool, networkDifficulty: summaryResult.connection?.diff, networkTime: new Date().toISOString() };
+			return { hostname: miner.workerName, coin: "XMR", poolHost: new URL(miner.minerUrl).hostname, customDifficulty: miner.customDifficulty, networkDifficulty: miner.customDifficulty, synthetic: true, networkTime: new Date().toISOString() };
 		}
 		const optional = async (operation) => {
 			try {
@@ -251,7 +253,8 @@ export async function main() {
 		const token = process.env[miner.pushTokenEnv];
 		const url = new URL(`/api/push/${encodeURIComponent(token)}`, config.kumaUrl);
 		url.searchParams.set("status", "up");
-		url.searchParams.set("msg", `All-time best difficulty: ${best}; miner currently reports: ${observed}`);
+		const label = miner.type === "xmrig" ? "Synthetic stats best difficulty" : "All-time best difficulty";
+		url.searchParams.set("msg", `${label}: ${best}; miner currently reports: ${observed}`);
 		const response = await request(url);
 		if ((await response.json()).ok !== true) {
 			throw new Error("Kuma did not accept the heartbeat");

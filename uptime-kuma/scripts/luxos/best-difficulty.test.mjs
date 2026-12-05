@@ -307,21 +307,21 @@ test("invalid webhook errors do not disclose credentials or accept other destina
 
 
 test("XMRig uses the highest session best and rejects malformed summaries", () => {
-	assert.equal(readXmrBest({ kind: "miner", results: { best: [0, 42, 17, 5] } }), 42n);
-	assert.throws(() => readXmrBest({ kind: "proxy", results: { best: [99] } }));
-	assert.throws(() => readXmrBest({ kind: "miner", results: {} }));
+	assert.equal(readXmrBest({ workers: [["kex-xmr-111", "192.168.30.111", 0, 1, 0, 0, 42, 0]] }, "kex-xmr-111"), 42n);
+	assert.throws(() => readXmrBest({ kind: "proxy", workers: null }, "kex-xmr-111"));
+	assert.throws(() => readXmrBest({ workers: [] }, "kex-xmr-111"));
 });
 
 test("miner protocol selects XMRig or LuxOS without changing persistent state keys", async () => {
-	const xmrig = { name: "XMRig-Miner-111", type: "xmrig" };
-	assert.equal(readMinerBest(xmrig, { kind: "miner", results: { best: [0, "12345678901234567890"] } }), 12345678901234567890n);
+	const xmrig = { name: "XMRig-Miner-111", type: "xmrig", workerName: "kex-xmr-111" };
+	assert.equal(readMinerBest(xmrig, { workers: [["kex-xmr-111", "192.168.30.111", 0, 1, 0, 0, "12345678901234567890", 0]] }), 12345678901234567890n);
 	assert.equal(readMinerBest({ type: "luxos" }, { STATUS: [{ STATUS: "S" }], SUMMARY: [{ "Best Share": 123 }] }), 123n);
 	const state = {};
 	await checkRecord({
 		miner: xmrig,
 		state,
 		persist: async () => {},
-		summary: async () => ({ kind: "miner", results: { best: [0, 50] } }),
+		summary: async () => ({ workers: [["kex-xmr-111", "192.168.30.111", 0, 1, 0, 0, 50, 0]] }),
 		notify: async () => {},
 		push: async () => {},
 	});
@@ -335,4 +335,32 @@ test("XMRig zero is labeled as no accepted share", () => {
 	assert.match(content, /Solo share status/);
 	assert.match(content, /Status:\s+No accepted share yet/);
 	assert.doesNotMatch(content, /New best difficulty found!/);
+});
+
+
+test("XMRig proxy zero accepted remains zero and worker IP mismatch does not matter", () => {
+	const response = { workers: [["kex-xmr-111", "192.168.30.111", 0, 0, 0, 0, 50000, 0]] };
+	assert.equal(readXmrBest(response, "kex-xmr-111"), 0n);
+});
+
+test("XMRig synthetic record is explicitly labeled", () => {
+	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.114:18090/1/workers" };
+	const content = formatRecordMessage(miner, "0", "50000", { coin: "XMR", synthetic: true, networkDifficulty: 50000, poolHost: "xmr.samskeyti.net:3333" });
+	assert.match(content, /New synthetic stats difficulty found!/);
+	assert.match(content, /XMR Stats: 50K/);
+	assert.doesNotMatch(content, /XMR Network:/);
+});
+
+
+test("XMRig proxy zero accepted remains zero", () => {
+	const response = { workers: [["kex-xmr-111", "192.168.30.111", 0, 0, 0, 0, 50000, 0]] };
+	assert.equal(readXmrBest(response, "kex-xmr-111"), 0n);
+});
+
+test("XMRig synthetic record is explicitly labeled", () => {
+	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.114:18090/1/workers" };
+	const content = formatRecordMessage(miner, "0", "50000", { coin: "XMR", synthetic: true, networkDifficulty: 50000, poolHost: "xmr.samskeyti.net:3333" });
+	assert.match(content, /New synthetic stats difficulty found!/);
+	assert.match(content, /XMR Stats: 50K/);
+	assert.doesNotMatch(content, /XMR Network:/);
 });

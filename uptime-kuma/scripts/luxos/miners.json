@@ -30,10 +30,13 @@
 			"displayName": "XMRig Miner 111",
 			"notificationName": "XMRig Mining - BD",
 			"discordWebhookEnv": "XMRIG_DISCORD_WEBHOOK",
-			"url": "http://192.168.30.111:18091/1/summary",
+			"url": "http://192.168.30.114:18090/1/workers",
 			"pushTokenEnv": "KUMA_PUSH_TOKEN_XMRIG",
-			"tokenEnv": "XMRIG_API_TOKEN",
-			"type": "xmrig"
+			"tokenEnv": "XMRIG_PROXY_API_TOKEN",
+			"type": "xmrig",
+			"minerUrl": "http://192.168.30.111:18091/1/summary",
+			"workerName": "kex-xmr-111",
+			"customDifficulty": 50000
 		}
 	]
 }
