@@ -249,13 +249,17 @@ filtering:
   protection_enabled: true
 clients:
   runtime_sources:
-    whois: true
     arp: true
-    rdns: true
     dhcp: true
     hosts: true
+    rdns: true
+    whois: true
   persistent:
-    - safe_search:
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -264,10 +268,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: Cerulean
       ids:
         - 100.100.20.43
@@ -277,16 +277,20 @@ clients:
         - os_linux
       upstreams: []
       uid: 01945de5-1a39-7aa6-b821-5ae1243b6eb4
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: false
         duckduckgo: false
@@ -295,10 +299,6 @@ clients:
         pixabay: false
         yandex: false
         youtube: false
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: Flint2
       ids:
         - 100.100.10.1
@@ -310,16 +310,20 @@ clients:
         - os_linux
       upstreams: []
       uid: 019fcdaa-6910-724e-b7fb-b68bd2bb530c
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -328,10 +332,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: Ichigo
       ids:
         - 100.100.99.2
@@ -341,16 +341,20 @@ clients:
         - os_other
       upstreams: []
       uid: 019816cb-d690-7bed-ac07-7814ecc5ddf0
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -359,10 +363,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: Inni BB
       ids:
         - 100.100.30.170
@@ -372,16 +372,20 @@ clients:
         - os_windows
       upstreams: []
       uid: 019fac35-bac8-7249-8659-37df10b8057e
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -390,10 +394,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: Inni HN
       ids:
         - 100.100.30.171
@@ -403,16 +403,20 @@ clients:
         - os_windows
       upstreams: []
       uid: 019fac36-2be5-7661-abd1-141514e27982
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: UTC
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -421,10 +425,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: UTC
-        ids: []
       name: Kex
       ids:
         - 100.100.20.42
@@ -434,16 +434,20 @@ clients:
         - os_linux
       upstreams: []
       uid: 0197f2b5-1cfa-781c-9487-dee8d5f287c0
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: false
         duckduckgo: false
@@ -452,10 +456,6 @@ clients:
         pixabay: false
         yandex: false
         youtube: false
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: NVIDIA VM
       ids:
         - 100.100.30.101
@@ -465,16 +465,20 @@ clients:
         - os_linux
       upstreams: []
       uid: 0198522e-3fdd-7ec5-a3b2-d45cea5f40df
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: false
         duckduckgo: false
@@ -483,10 +487,6 @@ clients:
         pixabay: false
         yandex: false
         youtube: false
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: PBS LXC
       ids:
         - 100.100.30.110
@@ -496,16 +496,20 @@ clients:
         - os_linux
       upstreams: []
       uid: 01987d9b-61be-7cc6-9a0b-ab327e2daa6f
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: UTC
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -514,10 +518,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: UTC
-        ids: []
       name: Ringo
       ids:
         - 100.100.20.30
@@ -527,16 +527,20 @@ clients:
         - os_ios
       upstreams: []
       uid: 0194683a-d511-7899-b844-f35ad33fec96
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -545,10 +549,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: RingoM4
       ids:
         - 172.16.20.3
@@ -560,16 +560,20 @@ clients:
         - os_macos
       upstreams: []
       uid: 0194683b-5e1c-776d-8086-492c6fc62d3e
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -578,10 +582,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: SchnitzelNG
       ids:
         - 100.100.50.50
@@ -590,16 +590,20 @@ clients:
         - os_linux
       upstreams: []
       uid: 01945de4-e700-7e95-8fcd-8833d4770ec6
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: false
         duckduckgo: false
@@ -608,10 +612,6 @@ clients:
         pixabay: false
         yandex: false
         youtube: false
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: Smart Home
       ids:
         - 172.168.0.0/16
@@ -619,16 +619,20 @@ clients:
         - device_other
       upstreams: []
       uid: 019fcda8-742e-7e92-a9c7-637969c7f7be
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: UTC
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -637,10 +641,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: UTC
-        ids: []
       name: Smáskífa
       ids:
         - 10.10.10.8
@@ -650,16 +650,20 @@ clients:
         - os_linux
       upstreams: []
       uid: 0194683a-6202-7a51-952c-5beca92454de
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -668,10 +672,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: Tailscale Exit Node LXC
       ids:
         - 100.100.30.106
@@ -681,16 +681,20 @@ clients:
         - os_linux
       upstreams: []
       uid: 019c7403-9475-7d52-bc91-af909255b69d
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: America/Chicago
+        ids: []
+      safe_search:
         enabled: false
         bing: false
         duckduckgo: false
@@ -699,10 +703,6 @@ clients:
         pixabay: false
         yandex: false
         youtube: false
-      blocked_services:
-        schedule:
-          time_zone: America/Chicago
-        ids: []
       name: Virtual
       ids:
         - 192.168.30.0/24
@@ -710,16 +710,20 @@ clients:
         - device_nas
       upstreams: []
       uid: 019fcda7-d1aa-7d24-bbbc-e82152ff244f
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
-    - safe_search:
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
+    - blocked_services:
+        schedule:
+          time_zone: UTC
+        ids: []
+      safe_search:
         enabled: false
         bing: true
         duckduckgo: true
@@ -728,10 +732,6 @@ clients:
         pixabay: true
         yandex: true
         youtube: true
-      blocked_services:
-        schedule:
-          time_zone: UTC
-        ids: []
       name: Óveður
       ids:
         - 100.100.20.10
@@ -741,15 +741,15 @@ clients:
         - os_windows
       upstreams: []
       uid: 01945da6-cd88-7d90-b99c-1e2350455344
-      upstreams_cache_size: 0
-      upstreams_cache_enabled: false
-      use_global_settings: true
+      upstreams_cache_size: 0B
       filtering_enabled: false
-      parental_enabled: false
-      safebrowsing_enabled: false
-      use_global_blocked_services: true
       ignore_querylog: false
       ignore_statistics: false
+      parental_enabled: false
+      safebrowsing_enabled: false
+      upstreams_cache_enabled: false
+      use_global_blocked_services: true
+      use_global_settings: true
 log:
   file: ""
   max_age: 3
