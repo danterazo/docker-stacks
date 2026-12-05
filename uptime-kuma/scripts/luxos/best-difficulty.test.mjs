@@ -375,3 +375,12 @@ test("XMRig formatting supplies relevant metadata and omits inapplicable fields"
 	assert.match(content, /As of:\s+202/);
 	assert.doesNotMatch(content, /BTC Network|BCH Network|MAC:/);
 });
+
+
+test("precise XMRig session best wins over proxy quantization", () => {
+	const minerBest = readXmrBest({ kind: "miner", results: { best: [265955, 158257, 70503] } }, "kex-xmr-111");
+	const proxyBest = readXmrBest({ workers: [["kex-xmr-111", "192.168.30.111", 0, 3, 0, 0, 200000, 0]] }, "kex-xmr-111");
+	assert.equal(minerBest, 265955n);
+	assert.equal(proxyBest, 200000n);
+	assert.ok(minerBest > proxyBest);
+});

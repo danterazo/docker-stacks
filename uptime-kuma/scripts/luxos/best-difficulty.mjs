@@ -20,8 +20,14 @@ export function readBest(summary) {
 }
 
 export function readXmrBest(summary, workerName) {
+	if (summary?.kind === "miner" && Array.isArray(summary.results?.best)) {
+		return summary.results.best.reduce((highest, value) => {
+			const candidate = difficulty(value);
+			return candidate > highest ? candidate : highest;
+		}, 0n);
+	}
 	if (!Array.isArray(summary?.workers)) {
-		throw new Error("XMRig Proxy workers response did not contain workers");
+		throw new Error("XMRig summary did not contain miner best or proxy workers");
 	}
 	const worker = summary.workers.find((row) => row?.[0] === workerName);
 	if (!worker) {
@@ -211,16 +217,27 @@ export async function main() {
 		if (miner.type !== "xmrig") {
 			return api(miner, "summary");
 		}
-		const token = process.env[miner.tokenEnv];
-		if (!token) {
+		const minerToken = process.env.XMRIG_API_TOKEN;
+		if (minerToken && miner.minerUrl) {
+			try {
+				const response = await request(miner.minerUrl, { headers: { Authorization: `Bearer ${minerToken}` } });
+				const result = await response.json();
+				if (result?.kind === "miner") {
+					return { ...result, source: "miner" };
+				}
+			} catch {}
+		}
+		const proxyToken = process.env[miner.tokenEnv];
+		if (!proxyToken) {
 			throw new Error(`Missing API token for ${miner.name}`);
 		}
-		const response = await request(miner.url, { headers: { Authorization: `Bearer ${token}` } });
-		return response.json();
+		const response = await request(miner.url, { headers: { Authorization: `Bearer ${proxyToken}` } });
+		return { ...(await response.json()), source: "proxy" };
 	};
 	const describe = async (miner, best) => {
 		if (miner.type === "xmrig") {
-			return { hostname: miner.workerName, coin: "XMR", poolHost: new URL(miner.minerUrl).hostname, customDifficulty: miner.customDifficulty, networkDifficulty: miner.customDifficulty, synthetic: true, networkTime: new Date().toISOString() };
+			const sourceResult = await summary(miner);
+			return { hostname: sourceResult.id ?? miner.workerName, coin: "XMR", poolHost: miner.poolHost, customDifficulty: miner.customDifficulty, networkDifficulty: sourceResult.source === "miner" ? sourceResult.connection?.diff : miner.customDifficulty, synthetic: sourceResult.source !== "miner", source: sourceResult.source, networkTime: new Date().toISOString() };
 		}
 		const optional = async (operation) => {
 			try {
@@ -255,7 +272,7 @@ export async function main() {
 		const token = process.env[miner.pushTokenEnv];
 		const url = new URL(`/api/push/${encodeURIComponent(token)}`, config.kumaUrl);
 		url.searchParams.set("status", "up");
-		const label = miner.type === "xmrig" ? "Synthetic stats best difficulty" : "All-time best difficulty";
+		const label = miner.type === "xmrig" ? "XMRig session best difficulty" : "All-time best difficulty";
 		url.searchParams.set("msg", `${label}: ${best}; miner currently reports: ${observed}`);
 		const response = await request(url);
 		if ((await response.json()).ok !== true) {
