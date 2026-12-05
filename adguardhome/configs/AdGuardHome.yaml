@@ -233,6 +233,9 @@ filtering:
     - domain: bch.samskeyti.net
       answer: 192.168.30.113
       enabled: true
+    - domain: xmr.samskeyti.net
+      answer: 192.168.30.114
+      enabled: true
   safe_fs_patterns:
     - /opt/AdGuardHome/data/userfilters/*
   max_http_size: 256MB
