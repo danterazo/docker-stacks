@@ -43,7 +43,7 @@ export function formatDifficulty(value) {
 	}
 	const units = ["", "K", "M", "G", "T", "P", "E"];
 	const index = numeric === 0 ? 0 : Math.min(Math.floor(Math.log10(numeric) / 3), units.length - 1);
-	return `${(numeric / 1000 ** Math.max(index, 0)).toFixed(2).replace(/\.?0+$/, "")}${units[Math.max(index, 0)]}`;
+	return `${(numeric / 1000 ** Math.max(index, 0)).toFixed(2)}${units[Math.max(index, 0)]}`;
 }
 
 export function formatRecordMessage(miner, previous, best, details = {}) {

@@ -132,9 +132,9 @@ test("failed state writes do not advance the in-memory baseline or send records"
 
 test("difficulty formatting uses mining units without confusing G and T", () => {
 	assert.equal(formatDifficulty("6230000000"), "6.23G");
-	assert.equal(formatDifficulty(526000000000), "526G");
+	assert.equal(formatDifficulty(526000000000), "526.00G");
 	assert.equal(formatDifficulty(123456000000000), "123.46T");
-	assert.equal(formatDifficulty(0), "0");
+	assert.equal(formatDifficulty(0), "0.00");
 	assert.equal(formatDifficulty(undefined), "Unavailable");
 	assert.equal(formatDifficulty(NaN), "Unavailable");
 });
@@ -148,9 +148,9 @@ test("record messages match the reference layout with aligned identity fields", 
 		networkDifficulty: 526000000000,
 	});
 	assert.match(content, /New best difficulty found!/);
-	assert.match(content, /Diff: \*\*6\.23G\*\* \(BCH Network: 526G\)/);
+	assert.match(content, /Diff: \*\*6\.23G\*\* \(BCH Network: 526.00G\)/);
 	assert.ok(content.includes("Hostname: Antminer-S19K-Pro-Slim-A\nIP:       192.168.60.10\nMAC:      00:11:22:33:44:55\nCoin:     BCH\n"));
-	assert.ok(content.includes("Previous: 1M"));
+	assert.ok(content.includes("Previous: 1.00M"));
 });
 
 test("unknown coin and network are not guessed and metadata cannot break the code block", () => {
@@ -243,8 +243,8 @@ test("known network difficulties remain visible when the record coin is unknown"
 	const content = formatRecordMessage(miner, "100", "200", {
 		networks: { BTC: { difficulty: 1000000000000 }, BCH: { difficulty: 500000000000 } },
 	});
-	assert.match(content, /BTC Network:\s+1T/);
-	assert.match(content, /BCH Network:\s+500G/);
+	assert.match(content, /BTC Network:\s+1.00T/);
+	assert.match(content, /BCH Network:\s+500.00G/);
 	assert.match(content, /Coin:\s+Unknown/);
 	assert.doesNotMatch(content, /Network:[^\n]*Unavailable/);
 	assert.doesNotMatch(content, /\(network:/);
@@ -256,7 +256,7 @@ test("attributed record uses coin-first network label and per-coin lookup", () =
 		coin: "BTC",
 		networks: { BTC: { difficulty: 1000000000000 } },
 	});
-	assert.match(content, /\(BTC Network: 1T\)/);
+	assert.match(content, /\(BTC Network: 1.00T\)/);
 	assert.doesNotMatch(content, /network: 1T BTC/);
 });
 
@@ -347,7 +347,7 @@ test("XMRig synthetic record is explicitly labeled", () => {
 	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.114:18090/1/workers" };
 	const content = formatRecordMessage(miner, "0", "50000", { coin: "XMR", synthetic: true, networkDifficulty: 50000, poolHost: "xmr.samskeyti.net:3333" });
 	assert.match(content, /New synthetic stats difficulty found!/);
-	assert.match(content, /XMR Stats: 50K/);
+	assert.match(content, /XMR Stats: 50.00K/);
 	assert.doesNotMatch(content, /XMR Network:/);
 });
 
@@ -361,7 +361,7 @@ test("XMRig synthetic record is explicitly labeled", () => {
 	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.114:18090/1/workers" };
 	const content = formatRecordMessage(miner, "0", "50000", { coin: "XMR", synthetic: true, networkDifficulty: 50000, poolHost: "xmr.samskeyti.net:3333" });
 	assert.match(content, /New synthetic stats difficulty found!/);
-	assert.match(content, /XMR Stats: 50K/);
+	assert.match(content, /XMR Stats: 50.00K/);
 	assert.doesNotMatch(content, /XMR Network:/);
 });
 
@@ -371,7 +371,7 @@ test("XMRig formatting supplies relevant metadata and omits inapplicable fields"
 	const content = formatRecordMessage(miner, "0", "50000");
 	assert.match(content, /Coin:\s+XMR/);
 	assert.match(content, /Pool:\s+xmr\.samskeyti\.net:3333/);
-	assert.match(content, /XMR Stats: 50K/);
+	assert.match(content, /XMR Stats: 50.00K/);
 	assert.match(content, /As of:\s+202/);
 	assert.doesNotMatch(content, /BTC Network|BCH Network|MAC:/);
 });
