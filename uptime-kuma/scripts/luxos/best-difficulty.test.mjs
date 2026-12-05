@@ -327,3 +327,12 @@ test("miner protocol selects XMRig or LuxOS without changing persistent state ke
 	});
 	assert.deepEqual(state, { "XMRig-Miner-111": { highest: "50", notified: "50" } });
 });
+
+
+test("XMRig zero is labeled as no accepted share", () => {
+	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.111:18091/1/summary" };
+	const content = formatRecordMessage(miner, "0", "0", { coin: "XMR", poolHost: "xmr.samskeyti.net:3333", networkDifficulty: 704857103827 });
+	assert.match(content, /Solo share status/);
+	assert.match(content, /Status:\s+No accepted share yet/);
+	assert.doesNotMatch(content, /New best difficulty found!/);
+});

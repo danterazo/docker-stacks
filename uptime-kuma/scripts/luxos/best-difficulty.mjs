@@ -64,10 +64,15 @@ export function formatRecordMessage(miner, previous, best, details = {}) {
 		fields.push(["BCH Network", formatDifficulty(details.networks?.BCH?.difficulty)]);
 	}
 	fields.push(["As of", details.networkTime]);
+	const noShare = details.coin === "XMR" && difficulty(best) === 0n;
+	if (noShare) {
+		fields.push(["Status", "No accepted share yet"]);
+	}
 	const width = Math.max(...fields.map(([label]) => label.length)) + 2;
 	const block = fields.map(([label, value]) => `${`${label}:`.padEnd(width)}${clean(value)}`).join("\n");
 	const networkLabel = details.coin ? ` (${clean(coin)} Network: ${network})` : "";
-	return `\u{1F4C8} New best difficulty found!\nDiff: **${formatDifficulty(best)}**${networkLabel}\n\`\`\`text\n${block}\n\`\`\``;
+	const headline = noShare ? "Solo share status" : "New best difficulty found!";
+	return `\u{1F4C8} ${headline}\nDiff: **${formatDifficulty(best)}**${networkLabel}\n\`\`\`text\n${block}\n\`\`\``;
 }
 
 export function recordDetails(best, configResponse, poolsResponse, poolCoins, networks, networkTime) {
