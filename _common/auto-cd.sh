@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# return silently when /etc/profile sources Bash-only snippets from dash
+[ -n "${BASH_VERSION-}" ] || return 0 2>/dev/null
+
 # global config
 ROOT_DIR="/docker"
 APP_DIR="${ROOT_DIR}/$(hostname)"

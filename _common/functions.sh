@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# return silently when /etc/profile sources Bash-only snippets from dash
+[ -n "${BASH_VERSION-}" ] || return 0 2>/dev/null
+
 # source common aliases
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/utility-aliases.sh" || return 1
 
