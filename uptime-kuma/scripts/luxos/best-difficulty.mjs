@@ -19,6 +19,20 @@ export function readBest(summary) {
 	return difficulty(summary.SUMMARY?.[0]?.["Best Share"]);
 }
 
+export function readXmrBest(summary) {
+	if (summary?.kind !== "miner" || !Array.isArray(summary.results?.best)) {
+		throw new Error("XMRig summary did not contain results");
+	}
+	return summary.results.best.reduce((highest, value) => {
+		const candidate = difficulty(value);
+		return candidate > highest ? candidate : highest;
+	}, 0n);
+}
+
+export function readMinerBest(miner, summary) {
+	return miner.type === "xmrig" ? readXmrBest(summary) : readBest(summary);
+}
+
 export function formatDifficulty(value) {
 	const numeric = Number(value);
 	if (value === null || value === undefined || value === "" || !Number.isFinite(numeric) || numeric < 0) {
@@ -83,7 +97,7 @@ export function recordDetails(best, configResponse, poolsResponse, poolCoins, ne
 }
 
 export async function checkRecord({ miner, state, persist, summary, notify, push, describe = async () => ({}) }) {
-	const observed = readBest(await summary(miner));
+	const observed = readMinerBest(miner, await summary(miner));
 	if (!state[miner.name]) {
 		const baseline = { highest: String(observed), notified: String(observed) };
 		await persist({ ...state, [miner.name]: baseline });
@@ -153,6 +167,9 @@ export async function main() {
 		if (!process.env[miner.pushTokenEnv]) {
 			throw new Error(`Missing Push token for ${miner.name}`);
 		}
+		if (miner.type === "xmrig" && !process.env[miner.tokenEnv]) {
+			throw new Error(`Missing API token for ${miner.name}`);
+		}
 	}
 	const statePath = "/records/state.json";
 	let state;
@@ -180,8 +197,22 @@ export async function main() {
 		});
 		return response.json();
 	};
-	const summary = (miner) => api(miner, "summary");
+	const summary = async (miner) => {
+		if (miner.type !== "xmrig") {
+			return api(miner, "summary");
+		}
+		const token = process.env[miner.tokenEnv];
+		if (!token) {
+			throw new Error(`Missing API token for ${miner.name}`);
+		}
+		const response = await request(miner.url, { headers: { Authorization: `Bearer ${token}` } });
+		return response.json();
+	};
 	const describe = async (miner, best) => {
+		if (miner.type === "xmrig") {
+			const summaryResult = await summary(miner);
+			return { hostname: summaryResult.id, coin: "XMR", poolHost: summaryResult.connection?.pool, networkDifficulty: summaryResult.connection?.diff, networkTime: new Date().toISOString() };
+		}
 		const optional = async (operation) => {
 			try {
 				return await operation();
