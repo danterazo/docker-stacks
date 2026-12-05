@@ -51,30 +51,32 @@ export function formatRecordMessage(miner, previous, best, details = {}) {
 		String(value ?? "Unavailable")
 			.replace(/[`\r\n]/g, " ")
 			.slice(0, 160);
-	const coin = details.coin ?? "Unknown";
-	const network = formatDifficulty(details.networkDifficulty ?? details.networks?.[details.coin]?.difficulty);
+	const isXmrig = miner.type === "xmrig" || Boolean(miner.workerName);
+	const coin = details.coin ?? (isXmrig ? "XMR" : "Unknown");
+	const poolHost = details.poolHost ?? miner.poolHost;
+	const network = formatDifficulty(details.networkDifficulty ?? details.networks?.[details.coin]?.difficulty ?? (isXmrig ? miner.customDifficulty : undefined));
 	const fields = [
 		["Miner", miner.displayName ?? miner.name],
-		["Hostname", details.hostname ?? miner.name],
-		["IP", new URL(miner.url).hostname],
-		["MAC", details.mac],
-		["Coin", coin],
-		["Pool", details.poolHost],
-		["Previous", formatDifficulty(previous)],
+		["Hostname", details.hostname ?? miner.workerName ?? miner.name],
+		["IP", new URL(miner.minerUrl ?? miner.url).hostname],
 	];
-	if (!details.coin) {
+	if (!isXmrig) {
+		fields.push(["MAC", details.mac]);
+	}
+	fields.push(["Coin", coin], ["Pool", poolHost], ["Previous", formatDifficulty(previous)]);
+	if (!details.coin && !isXmrig) {
 		fields.push(["BTC Network", formatDifficulty(details.networks?.BTC?.difficulty)]);
 		fields.push(["BCH Network", formatDifficulty(details.networks?.BCH?.difficulty)]);
 	}
-	fields.push(["As of", details.networkTime]);
+	fields.push(["As of", details.networkTime ?? new Date().toISOString()]);
 	const noShare = details.coin === "XMR" && difficulty(best) === 0n;
 	if (noShare) {
 		fields.push(["Status", "No accepted share yet"]);
 	}
 	const width = Math.max(...fields.map(([label]) => label.length)) + 2;
 	const block = fields.map(([label, value]) => `${`${label}:`.padEnd(width)}${clean(value)}`).join("\n");
-	const networkLabel = details.coin ? ` (${clean(coin)} ${details.synthetic ? "Stats" : "Network"}: ${network})` : "";
-	const headline = noShare ? "Solo share status" : details.synthetic ? "New synthetic stats difficulty found!" : "New best difficulty found!";
+	const networkLabel = details.coin || isXmrig ? ` (${clean(coin)} ${isXmrig || details.synthetic ? "Stats" : "Network"}: ${network})` : "";
+	const headline = noShare ? "Solo share status" : isXmrig || details.synthetic ? "New synthetic stats difficulty found!" : "New best difficulty found!";
 	return `\u{1F4C8} ${headline}\nDiff: **${formatDifficulty(best)}**${networkLabel}\n\`\`\`text\n${block}\n\`\`\``;
 }
 

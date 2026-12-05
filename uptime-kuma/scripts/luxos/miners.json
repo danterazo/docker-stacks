@@ -36,7 +36,8 @@
 			"type": "xmrig",
 			"minerUrl": "http://192.168.30.111:18091/1/summary",
 			"workerName": "kex-xmr-111",
-			"customDifficulty": 50000
+			"customDifficulty": 50000,
+			"poolHost": "xmr.samskeyti.net:3333"
 		}
 	]
 }

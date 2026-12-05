@@ -364,3 +364,14 @@ test("XMRig synthetic record is explicitly labeled", () => {
 	assert.match(content, /XMR Stats: 50K/);
 	assert.doesNotMatch(content, /XMR Network:/);
 });
+
+
+test("XMRig formatting supplies relevant metadata and omits inapplicable fields", () => {
+	const miner = { name: "XMRig-Miner-111", type: "xmrig", displayName: "XMRig Miner 111", workerName: "kex-xmr-111", url: "http://192.168.30.114:18090/1/workers", minerUrl: "http://192.168.30.111:18091/1/summary", poolHost: "xmr.samskeyti.net:3333", customDifficulty: 50000 };
+	const content = formatRecordMessage(miner, "0", "50000");
+	assert.match(content, /Coin:\s+XMR/);
+	assert.match(content, /Pool:\s+xmr\.samskeyti\.net:3333/);
+	assert.match(content, /XMR Stats: 50K/);
+	assert.match(content, /As of:\s+202/);
+	assert.doesNotMatch(content, /BTC Network|BCH Network|MAC:/);
+});
