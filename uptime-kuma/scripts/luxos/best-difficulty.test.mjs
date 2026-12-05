@@ -4,6 +4,7 @@ import {
 	checkRecord,
 	difficulty,
 	discordDestination,
+	fetchMoneroNetworkDifficulty,
 	formatDifficulty,
 	formatRecordMessage,
 	readBest,
@@ -305,7 +306,6 @@ test("invalid webhook errors do not disclose credentials or accept other destina
 	}
 });
 
-
 test("XMRig uses the highest session best and rejects malformed summaries", () => {
 	assert.equal(readXmrBest({ workers: [["kex-xmr-111", "192.168.30.111", 0, 1, 0, 0, 42, 0]] }, "kex-xmr-111"), 42n);
 	assert.throws(() => readXmrBest({ kind: "proxy", workers: null }, "kex-xmr-111"));
@@ -328,7 +328,6 @@ test("miner protocol selects XMRig or LuxOS without changing persistent state ke
 	assert.deepEqual(state, { "XMRig-Miner-111": { highest: "50", notified: "50" } });
 });
 
-
 test("XMRig zero is labeled as no accepted share", () => {
 	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.111:18091/1/summary" };
 	const content = formatRecordMessage(miner, "0", "0", { coin: "XMR", poolHost: "xmr.samskeyti.net:3333", networkDifficulty: 704857103827 });
@@ -337,7 +336,6 @@ test("XMRig zero is labeled as no accepted share", () => {
 	assert.doesNotMatch(content, /New best difficulty found!/);
 });
 
-
 test("XMRig proxy zero accepted remains zero and worker IP mismatch does not matter", () => {
 	const response = { workers: [["kex-xmr-111", "192.168.30.111", 0, 0, 0, 0, 50000, 0]] };
 	assert.equal(readXmrBest(response, "kex-xmr-111"), 0n);
@@ -345,12 +343,17 @@ test("XMRig proxy zero accepted remains zero and worker IP mismatch does not mat
 
 test("XMRig synthetic record is explicitly labeled", () => {
 	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.114:18090/1/workers" };
-	const content = formatRecordMessage(miner, "0", "50000", { coin: "XMR", synthetic: true, networkDifficulty: 50000, poolHost: "xmr.samskeyti.net:3333" });
+	const content = formatRecordMessage(miner, "0", "50000", {
+		coin: "XMR",
+		synthetic: true,
+		networkDifficulty: 699350270019,
+		networkSource: "monerod",
+		poolHost: "xmr.samskeyti.net:3333",
+	});
 	assert.match(content, /New synthetic stats difficulty found!/);
-	assert.match(content, /XMR Stats: 50.00K/);
-	assert.doesNotMatch(content, /XMR Network:/);
+	assert.match(content, /XMR Network: 699.35G/);
+	assert.doesNotMatch(content, /XMR Stats:/);
 });
-
 
 test("XMRig proxy zero accepted remains zero", () => {
 	const response = { workers: [["kex-xmr-111", "192.168.30.111", 0, 0, 0, 0, 50000, 0]] };
@@ -359,23 +362,36 @@ test("XMRig proxy zero accepted remains zero", () => {
 
 test("XMRig synthetic record is explicitly labeled", () => {
 	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.114:18090/1/workers" };
-	const content = formatRecordMessage(miner, "0", "50000", { coin: "XMR", synthetic: true, networkDifficulty: 50000, poolHost: "xmr.samskeyti.net:3333" });
+	const content = formatRecordMessage(miner, "0", "50000", {
+		coin: "XMR",
+		synthetic: true,
+		networkDifficulty: 699350270019,
+		networkSource: "monerod",
+		poolHost: "xmr.samskeyti.net:3333",
+	});
 	assert.match(content, /New synthetic stats difficulty found!/);
-	assert.match(content, /XMR Stats: 50.00K/);
-	assert.doesNotMatch(content, /XMR Network:/);
+	assert.match(content, /XMR Network: 699.35G/);
+	assert.doesNotMatch(content, /XMR Stats:/);
 });
 
-
 test("XMRig formatting supplies relevant metadata and omits inapplicable fields", () => {
-	const miner = { name: "XMRig-Miner-111", type: "xmrig", displayName: "XMRig Miner 111", workerName: "kex-xmr-111", url: "http://192.168.30.114:18090/1/workers", minerUrl: "http://192.168.30.111:18091/1/summary", poolHost: "xmr.samskeyti.net:3333", customDifficulty: 50000 };
+	const miner = {
+		name: "XMRig-Miner-111",
+		type: "xmrig",
+		displayName: "XMRig Miner 111",
+		workerName: "kex-xmr-111",
+		url: "http://192.168.30.114:18090/1/workers",
+		minerUrl: "http://192.168.30.111:18091/1/summary",
+		poolHost: "xmr.samskeyti.net:3333",
+		customDifficulty: 50000,
+	};
 	const content = formatRecordMessage(miner, "0", "50000");
 	assert.match(content, /Coin:\s+XMR/);
 	assert.match(content, /Pool:\s+xmr\.samskeyti\.net:3333/);
-	assert.match(content, /XMR Stats: 50.00K/);
+	assert.match(content, /XMR Network: Unavailable/);
 	assert.match(content, /As of:\s+202/);
 	assert.doesNotMatch(content, /BTC Network|BCH Network|MAC:/);
 });
-
 
 test("precise XMRig session best wins over proxy quantization", () => {
 	const minerBest = readXmrBest({ kind: "miner", results: { best: [265955, 158257, 70503] } }, "kex-xmr-111");
@@ -383,4 +399,50 @@ test("precise XMRig session best wins over proxy quantization", () => {
 	assert.equal(minerBest, 265955n);
 	assert.equal(proxyBest, 200000n);
 	assert.ok(minerBest > proxyBest);
+});
+
+test("Monero network difficulty uses synchronized daemon wide difficulty", async () => {
+	const get = async () => ({ json: async () => ({ status: "OK", synchronized: true, difficulty: 50000, wide_difficulty: "0xa2d4864043" }) });
+	assert.equal(await fetchMoneroNetworkDifficulty("http://monerod/get_info", get), "699350270019");
+	const content = formatRecordMessage({ name: "XMRig", type: "xmrig", workerName: "worker", url: "http://localhost/" }, "200000", "491880", {
+		coin: "XMR",
+		source: "miner",
+		networkSource: "monerod",
+		networkDifficulty: await fetchMoneroNetworkDifficulty("http://monerod/get_info", get),
+	});
+	assert.match(content, /New best difficulty found!/);
+	assert.match(content, /Diff: \*\*491\.88K\*\* \(XMR Network: 699\.35G\)/);
+	assert.doesNotMatch(content, /synthetic|XMR Stats/);
+});
+
+test("Monero network failures are unavailable, never proxy difficulty", async () => {
+	const cases = [
+		{ status: "BUSY", synchronized: true, difficulty: 50000 },
+		{ status: "OK", synchronized: false, difficulty: 50000 },
+		{ status: "OK", synchronized: true, difficulty: 50000, wide_difficulty: "invalid" },
+		{ status: "OK", synchronized: true, difficulty: 0 },
+		{ status: "OK", synchronized: true, difficulty: Number.MAX_SAFE_INTEGER + 1 },
+	];
+	for (const result of cases) {
+		assert.equal(await fetchMoneroNetworkDifficulty("http://monerod/get_info", async () => ({ json: async () => result })), undefined);
+	}
+	assert.equal(
+		await fetchMoneroNetworkDifficulty("http://monerod/get_info", async () => {
+			throw new Error("offline");
+		}),
+		undefined,
+	);
+	assert.equal(await fetchMoneroNetworkDifficulty(undefined), undefined);
+	assert.equal(
+		await fetchMoneroNetworkDifficulty("http://monerod/get_info", async () => ({
+			json: async () => ({ status: "OK", synchronized: true, difficulty: 699350270019 }),
+		})),
+		"699350270019",
+	);
+	const miner = { name: "XMRig", type: "xmrig", workerName: "worker", url: "http://localhost/", customDifficulty: 50000 };
+	for (const details of [{ coin: "XMR" }, { coin: "XMR", networkDifficulty: 50000 }, { coin: "XMR", networkSource: "monerod" }]) {
+		const content = formatRecordMessage(miner, "200000", "491880", details);
+		assert.match(content, /Diff: \*\*491\.88K\*\* \(XMR Network: Unavailable\)/);
+		assert.doesNotMatch(content, /XMR (Stats|Network): 50\.00K/);
+	}
 });

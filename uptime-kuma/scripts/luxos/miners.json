@@ -6,7 +6,8 @@
 	},
 	"networkSources": {
 		"BTC": "https://api.blockchair.com/bitcoin/stats",
-		"BCH": "https://api.blockchair.com/bitcoin-cash/stats"
+		"BCH": "https://api.blockchair.com/bitcoin-cash/stats",
+		"XMR": "http://192.168.30.114:18092/get_info"
 	},
 	"miners": [
 		{

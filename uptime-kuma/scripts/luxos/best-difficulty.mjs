@@ -60,7 +60,13 @@ export function formatRecordMessage(miner, previous, best, details = {}) {
 	const isXmrig = miner.type === "xmrig" || Boolean(miner.workerName);
 	const coin = details.coin ?? (isXmrig ? "XMR" : "Unknown");
 	const poolHost = details.poolHost ?? miner.poolHost;
-	const network = formatDifficulty(details.networkDifficulty ?? details.networks?.[details.coin]?.difficulty ?? (isXmrig ? miner.customDifficulty : undefined));
+	const network = formatDifficulty(
+		isXmrig
+			? details.networkSource === "monerod"
+				? details.networkDifficulty
+				: undefined
+			: (details.networkDifficulty ?? details.networks?.[details.coin]?.difficulty),
+	);
 	const fields = [
 		["Miner", miner.displayName ?? miner.name],
 		["Hostname", details.hostname ?? miner.workerName ?? miner.name],
@@ -81,8 +87,8 @@ export function formatRecordMessage(miner, previous, best, details = {}) {
 	}
 	const width = Math.max(...fields.map(([label]) => label.length)) + 2;
 	const block = fields.map(([label, value]) => `${`${label}:`.padEnd(width)}${clean(value)}`).join("\n");
-	const networkLabel = details.coin || isXmrig ? ` (${clean(coin)} ${isXmrig || details.synthetic ? "Stats" : "Network"}: ${network})` : "";
-	const headline = noShare ? "Solo share status" : isXmrig || details.synthetic ? "New synthetic stats difficulty found!" : "New best difficulty found!";
+	const networkLabel = details.coin || isXmrig ? ` (${clean(coin)} Network: ${network})` : "";
+	const headline = noShare ? "Solo share status" : details.synthetic ? "New synthetic stats difficulty found!" : "New best difficulty found!";
 	return `\u{1F4C8} ${headline}\nDiff: **${formatDifficulty(best)}**${networkLabel}\n\`\`\`text\n${block}\n\`\`\``;
 }
 
@@ -144,6 +150,31 @@ async function request(url, options = {}) {
 		throw new Error(`HTTP ${response.status}`);
 	}
 	return response;
+}
+
+export async function fetchMoneroNetworkDifficulty(source, get = request) {
+	try {
+		if (!source) {
+			return undefined;
+		}
+		const response = await get(source);
+		const result = await response.json();
+		if (result.status !== "OK" || result.synchronized !== true) {
+			return undefined;
+		}
+		let value;
+		if (result.wide_difficulty !== undefined) {
+			if (typeof result.wide_difficulty !== "string" || !/^0x[0-9a-f]+$/i.test(result.wide_difficulty)) {
+				return undefined;
+			}
+			value = BigInt(result.wide_difficulty);
+		} else {
+			value = difficulty(result.difficulty);
+		}
+		return value > 0n ? String(value) : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 export function discordDestination(miner, environment = process.env) {
@@ -237,7 +268,17 @@ export async function main() {
 	const describe = async (miner, best) => {
 		if (miner.type === "xmrig") {
 			const sourceResult = await summary(miner);
-			return { hostname: sourceResult.id ?? miner.workerName, coin: "XMR", poolHost: miner.poolHost, customDifficulty: miner.customDifficulty, networkDifficulty: sourceResult.source === "miner" ? sourceResult.connection?.diff : miner.customDifficulty, synthetic: sourceResult.source !== "miner", source: sourceResult.source, networkTime: new Date().toISOString() };
+			const networkDifficulty = await fetchMoneroNetworkDifficulty(config.networkSources?.XMR);
+			return {
+				hostname: sourceResult.id ?? miner.workerName,
+				coin: "XMR",
+				poolHost: miner.poolHost,
+				networkDifficulty,
+				networkSource: "monerod",
+				synthetic: sourceResult.source !== "miner",
+				source: sourceResult.source,
+				networkTime: new Date().toISOString(),
+			};
 		}
 		const optional = async (operation) => {
 			try {
