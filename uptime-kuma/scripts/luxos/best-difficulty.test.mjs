@@ -7,6 +7,8 @@ import {
 	formatDifficulty,
 	formatRecordMessage,
 	readBest,
+	readMinerBest,
+	readXmrBest,
 	recordDetails,
 	sendRecordNotification,
 } from "./best-difficulty.mjs";
@@ -301,4 +303,27 @@ test("invalid webhook errors do not disclose credentials or accept other destina
 			},
 		);
 	}
+});
+
+
+test("XMRig uses the highest session best and rejects malformed summaries", () => {
+	assert.equal(readXmrBest({ kind: "miner", results: { best: [0, 42, 17, 5] } }), 42n);
+	assert.throws(() => readXmrBest({ kind: "proxy", results: { best: [99] } }));
+	assert.throws(() => readXmrBest({ kind: "miner", results: {} }));
+});
+
+test("miner protocol selects XMRig or LuxOS without changing persistent state keys", async () => {
+	const xmrig = { name: "XMRig-Miner-111", type: "xmrig" };
+	assert.equal(readMinerBest(xmrig, { kind: "miner", results: { best: [0, "12345678901234567890"] } }), 12345678901234567890n);
+	assert.equal(readMinerBest({ type: "luxos" }, { STATUS: [{ STATUS: "S" }], SUMMARY: [{ "Best Share": 123 }] }), 123n);
+	const state = {};
+	await checkRecord({
+		miner: xmrig,
+		state,
+		persist: async () => {},
+		summary: async () => ({ kind: "miner", results: { best: [0, 50] } }),
+		notify: async () => {},
+		push: async () => {},
+	});
+	assert.deepEqual(state, { "XMRig-Miner-111": { highest: "50", notified: "50" } });
 });

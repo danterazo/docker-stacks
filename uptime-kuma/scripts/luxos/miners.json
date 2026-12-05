@@ -24,6 +24,16 @@
 			"discordWebhookEnv": "LUXOS_DISCORD_WEBHOOK_B",
 			"url": "http://192.168.60.20:8080/api",
 			"pushTokenEnv": "KUMA_PUSH_TOKEN_B"
+		},
+		{
+			"name": "XMRig-Miner-111",
+			"displayName": "XMRig Miner 111",
+			"notificationName": "XMRig Mining - BD",
+			"discordWebhookEnv": "XMRIG_DISCORD_WEBHOOK",
+			"url": "http://192.168.30.111:18091/1/summary",
+			"pushTokenEnv": "KUMA_PUSH_TOKEN_XMRIG",
+			"tokenEnv": "XMRIG_API_TOKEN",
+			"type": "xmrig"
 		}
 	]
 }
