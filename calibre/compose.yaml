@@ -12,6 +12,8 @@ services:
     volumes:
       - ./data/:/config/:rw
       - /tank/media/books/calibre/:/books/:ro
+      - ./templates/feed.xml:/app/calibre-web/cps/templates/feed.xml:ro
+      - ./templates/index.xml:/app/calibre-web/cps/templates/index.xml:ro
     networks:
       - calibre-net
 
