@@ -90,7 +90,7 @@ def download(root, repo, sha, partial):
 	], check=True)
 
 
-def manage(root, entries, model_subdir=Path('language-models/hf_safetensors')):
+def manage(root, entries, model_subdir=Path('language/safetensors')):
 	root = root.resolve()
 	for entry in entries:
 		repo, revision = parse_model(entry)
@@ -128,7 +128,7 @@ def main():
 		if not DISK.is_absolute() or not os.path.ismount(DISK):
 			raise ValueError(f'Model disk is not mounted at an absolute path: {DISK}')
 		root = DISK / 'vllm'
-		model_subdir = Path('language-models/hf_safetensors')
+		model_subdir = Path('language/safetensors')
 	if not root.is_dir() or root.is_symlink():
 		raise ValueError(f'Local vLLM model root is unavailable: {root}')
 	with (root / '.model-downloads.lock').open('a') as lock:

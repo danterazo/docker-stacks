@@ -46,7 +46,7 @@ class ModelTests(unittest.TestCase):
 			manager.manage(self.root, ['org/one', 'org/two'])
 			manager.manage(self.root, ['org/one', 'org/two'])
 			self.assertEqual(download.call_count, 2)
-		self.assertTrue((self.root / 'language-models/hf_safetensors/org/one/config.json').is_file())
+		self.assertTrue((self.root / 'language/safetensors/org/one/config.json').is_file())
 
 	def test_direct_model_root_layout(self):
 		def fake_download(root, repo, sha, partial):
@@ -58,7 +58,7 @@ class ModelTests(unittest.TestCase):
 		self.assertTrue((self.root / 'org/one/config.json').is_file())
 
 	def test_incomplete_existing_never_overwritten(self):
-		target = self.root / 'language-models/hf_safetensors/org/one'
+		target = self.root / 'language/safetensors/org/one'
 		populate(target)
 		(target / 'config.json').write_text('wrong length')
 		with mock.patch.object(manager, 'model_info', return_value=(SHA, FILES)), \
@@ -77,7 +77,7 @@ class ModelTests(unittest.TestCase):
 			with self.assertRaises(ValueError):
 				manager.manage(self.root, ['org/one'])
 		self.assertTrue((self.root / '.model-downloads/org/one' / SHA / 'config.json').exists())
-		self.assertFalse((self.root / 'language-models/hf_safetensors/org/one').exists())
+		self.assertFalse((self.root / 'language/safetensors/org/one').exists())
 
 	def test_no_mount_is_rejected(self):
 		with mock.patch.object(manager, 'DISK', self.root), \

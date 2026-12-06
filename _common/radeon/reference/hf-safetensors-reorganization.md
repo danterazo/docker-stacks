@@ -1,14 +1,14 @@
 # Hugging Face model library reorganization
 
 On 2026-11-22, `/tank/models/language-models/safetensors` was renamed to
-`/tank/models/language-models/hf_safetensors`. It is a directory inside the
+`/tank/models/language/safetensors`. It is a directory inside the
 `tank/models` ZFS dataset, not a separate dataset. Existing model directories
 are moved within that filesystem, preserving their files. New downloads use
-`hf_safetensors/<publisher>/<repository>`; model names and quantization remain
+`safetensors/<publisher>/<repository>`; model names and quantization remain
 in the model folder name. No estimated VRAM buckets are used.
 
 The legacy directories below were moved as follows (all paths are relative to
-`hf_safetensors`). The `local` publisher means that the exact source repository
+`safetensors`). The `local` publisher means that the exact source repository
 or quantizer could not be established from the existing files; do not treat it
 as a Hugging Face organization. Original model-directory names are preserved.
 

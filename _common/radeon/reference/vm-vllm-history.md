@@ -16,7 +16,7 @@ Qwen3.8-27B GPTQ, text only, configured for 262,144 tokens over two GPUs.
 Check `/v1/models` for the served name and context limit; this does not
 establish full-length inference. The earlier
 DeepSeek-R1-Distill-Qwen-1.5B FP16 smoke-test checkpoint is now under
-`/tank/models/language-models/hf_safetensors/deepseek-ai/`. An Ollama model
+`/tank/models/language/safetensors/deepseek-ai/`. An Ollama model
 name is not a Hugging Face checkpoint path.
 
 ## Verified smoke test (2026-11-21)

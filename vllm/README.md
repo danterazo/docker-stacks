@@ -19,7 +19,7 @@ inject it into the container. Fixed runtime and RDNA2 settings live in
 Check `/v1/models` for the served name and context limit; this does not
 establish full-length inference. The earlier
 DeepSeek-R1-Distill-Qwen-1.5B FP16 smoke-test checkpoint is now under
-`/tank/models/language-models/hf_safetensors/deepseek-ai/`. An Ollama model
+`/tank/models/language/safetensors/deepseek-ai/`. An Ollama model
 name is not a Hugging Face checkpoint path.
 
 ## Benchmark summary and production selection
@@ -183,7 +183,7 @@ throughput, but the performance result does not clear the underlying PCIe faults
 
 `btbtyler09/Qwen3-Coder-Next-GPTQ-4bit` was tested as a 47 GiB GPTQ model
 using two tensor-parallel ranks. The checkpoint is stored on Kex under
-`/tank/models/language-models/hf_safetensors/btbtyler09/` and exposed read-only
+`/tank/models/language/safetensors/btbtyler09/` and exposed read-only
 to CT 150 through its `/models/nas` NFS bind; the trial did not consume more
 space on Kveikur's model dataset. It loaded 22.76 GiB on each V620 at 90%
 memory utilization, with 32,768 tokens configured and 3.63 GiB available per
