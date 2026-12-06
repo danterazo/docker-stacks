@@ -174,4 +174,5 @@ networks:
     name: dawarich-net
 
 x-metadata:
-  urls: https://track.samskeyti.net/
+  url: https://track.samskeyti.net/
+  lxc: 118

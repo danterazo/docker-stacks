@@ -37,4 +37,4 @@ networks:
     name: dockge-master-net
 
 x-metadata:
-  urls: https://stacks.samskeyti.net/
+  url: https://stacks.samskeyti.net/

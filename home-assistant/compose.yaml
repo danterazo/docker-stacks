@@ -22,4 +22,5 @@ services:
       - ./data/matter/:/data/:rw
 
 x-metadata:
-  urls: https://home.samskeyti.net/
+  url: https://home.samskeyti.net/
+  lxc: 124

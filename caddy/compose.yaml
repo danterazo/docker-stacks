@@ -64,4 +64,8 @@ networks:
     name: caddy-net
 
 x-metadata:
-  urls: https://caddyserver.com/
+  url: https://caddyserver.com/
+  lxcs:
+    - 203
+    - 204
+    - 205

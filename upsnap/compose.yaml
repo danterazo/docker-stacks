@@ -15,4 +15,5 @@ services:
       - no-new-privileges=true
 
 x-metadata:
-  urls: https://wol.samskeyti.net/
+  url: https://wol.samskeyti.net/
+  lxc: 103

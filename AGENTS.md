@@ -144,6 +144,11 @@ code never authorizes a deployment.
 	service's block; keep shared non-secret settings in the stack's `.env` and
 	credentials in ignored secret files. Do not restore user-removed
 	server/city filters without approval.
+- Add stack reference and placement metadata under `x-metadata`. Use
+	singular `url` and `lxc` scalar keys for one URL or Proxmox LXC; use
+	`urls` and `lxcs` with YAML lists for multiple values. Keep URLs aligned
+	with Caddy and LXC values aligned with `deployments.yaml`; omit placement
+	metadata for non-LXC or undeployed stacks.
 - Leave Compose YAML strings unquoted unless YAML syntax requires quotes or
 	a value would otherwise parse as a number, boolean or null.
 

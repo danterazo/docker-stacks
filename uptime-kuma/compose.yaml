@@ -43,4 +43,5 @@ networks:
     name: kuma-net
 
 x-metadata:
-  urls: https://kuma.samskeyti.net/
+  url: https://kuma.samskeyti.net/
+  lxc: 115

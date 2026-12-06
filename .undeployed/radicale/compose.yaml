@@ -61,4 +61,4 @@ networks:
     external: true
 
 x-metadata:
-  urls: https://dav.samskeyti.net/
+  url: https://dav.samskeyti.net/

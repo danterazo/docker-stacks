@@ -30,4 +30,5 @@ networks:
     name: speedtest-net
 
 x-metadata:
-  urls: https://speed.samskeyti.net/
+  url: https://speed.samskeyti.net/
+  lxc: 123

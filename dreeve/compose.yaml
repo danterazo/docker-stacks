@@ -39,4 +39,5 @@ networks:
     name: dreeve-net
 
 x-metadata:
-  urls: https://bike.samskeyti.net/
+  url: https://bike.samskeyti.net/
+  lxc: 122

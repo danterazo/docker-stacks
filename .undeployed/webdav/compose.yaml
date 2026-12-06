@@ -37,4 +37,4 @@ networks:
     name: webdav-net
 
 x-metadata:
-  urls: https://webdav.samskeyti.net/
+  url: https://webdav.samskeyti.net/

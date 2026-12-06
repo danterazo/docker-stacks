@@ -27,4 +27,5 @@ networks:
     name: hermes-net
 
 x-metadata:
-  urls: https://hermes.samskeyti.net/
+  url: https://hermes.samskeyti.net/
+  lxc: 130

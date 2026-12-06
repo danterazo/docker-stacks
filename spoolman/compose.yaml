@@ -19,4 +19,5 @@ networks:
     name: spoolman-net
 
 x-metadata:
-  urls: https://spools.samskeyti.net/
+  url: https://spools.samskeyti.net/
+  lxc: 104

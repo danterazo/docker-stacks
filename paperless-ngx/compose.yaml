@@ -73,4 +73,5 @@ networks:
     name: paperless-net
 
 x-metadata:
-  urls: https://paperless.samskeyti.net/
+  url: https://paperless.samskeyti.net/
+  lxc: 109

@@ -20,4 +20,5 @@ networks:
     name: calibre-net
 
 x-metadata:
-  urls: https://books.samskeyti.net/
+  url: https://books.samskeyti.net/
+  lxc: 107

@@ -39,4 +39,4 @@ networks:
     external: true
 
 x-metadata:
-  urls: https://paywall.samskeyti.net/
+  url: https://paywall.samskeyti.net/

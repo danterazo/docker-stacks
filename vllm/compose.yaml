@@ -116,4 +116,5 @@ networks:
     name: vllm-net
 
 x-metadata:
-  urls: https://vllm.samskeyti.net/
+  url: https://vllm.samskeyti.net/
+  lxc: 150

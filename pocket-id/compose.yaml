@@ -25,4 +25,5 @@ networks:
     name: pocket-id-net
 
 x-metadata:
-  urls: https://id.samskeyti.net/
+  url: https://id.samskeyti.net/
+  lxc: 100

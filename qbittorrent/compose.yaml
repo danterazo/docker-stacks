@@ -67,4 +67,5 @@ networks:
     enable_ipv6: false
 
 x-metadata:
-  urls: https://qb.samskeyti.net/
+  url: https://qb.samskeyti.net/
+  lxc: 116

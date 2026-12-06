@@ -10,4 +10,4 @@ services:
     env_file: .env
 
 x-metadata:
-  urls: http://localhost:6333/dashboard
+  url: http://localhost:6333/dashboard
