@@ -133,5 +133,4 @@ networks:
     name: immich-net
 
 x-metadata:
-  urls:
-    - https://immich.samskeyti.net/
+  urls: https://immich.samskeyti.net/

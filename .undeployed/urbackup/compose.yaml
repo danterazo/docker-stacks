@@ -24,5 +24,4 @@ services:
     #  - /dev/zfs:/dev/zfs
 
 x-metadata:
-  urls:
-    - https://backup.samskeyti.net/
+  urls: https://backup.samskeyti.net/

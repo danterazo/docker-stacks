@@ -32,5 +32,4 @@ volumes:
       device: ":/tank/ephemeral/hivenet-contributions/"
 
 x-metadata:
-  urls:
-    - http://localhost:8080/
+  urls: http://localhost:8080/

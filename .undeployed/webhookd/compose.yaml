@@ -12,5 +12,4 @@ services:
     restart: unless-stopped
 
 x-metadata:
-  urls:
-    - http://localhost:8080/
+  urls: http://localhost:8080/

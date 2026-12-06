@@ -51,5 +51,4 @@ networks:
     external: true
 
 x-metadata:
-  urls:
-    - https://mail.samskeyti.net/
+  urls: https://mail.samskeyti.net/

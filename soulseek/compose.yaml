@@ -58,5 +58,4 @@ networks:
     enable_ipv6: false
 
 x-metadata:
-  urls:
-    - https://soulseek.samskeyti.net/
+  urls: https://soulseek.samskeyti.net/

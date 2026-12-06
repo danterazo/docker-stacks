@@ -25,5 +25,4 @@ volumes:
     external: true
 
 x-metadata:
-  urls:
-    - https://stacks.samskeyti.net/
+  urls: https://stacks.samskeyti.net/

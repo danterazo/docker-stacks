@@ -19,5 +19,4 @@ networks:
     name: spoolman-net
 
 x-metadata:
-  urls:
-    - https://spools.samskeyti.net/
+  urls: https://spools.samskeyti.net/

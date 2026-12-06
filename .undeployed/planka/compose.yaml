@@ -56,5 +56,4 @@ networks:
     external: true
 
 x-metadata:
-  urls:
-    - https://planka.samskeyti.net/
+  urls: https://planka.samskeyti.net/

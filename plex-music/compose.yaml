@@ -36,5 +36,4 @@ networks:
     name: plex-music-net
 
 x-metadata:
-  urls:
-    - https://plexm.samskeyti.net/
+  urls: https://plexm.samskeyti.net/

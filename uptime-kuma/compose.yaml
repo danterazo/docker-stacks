@@ -43,5 +43,4 @@ networks:
     name: kuma-net
 
 x-metadata:
-  urls:
-    - https://kuma.samskeyti.net/
+  urls: https://kuma.samskeyti.net/

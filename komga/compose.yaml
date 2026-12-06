@@ -19,5 +19,4 @@ networks:
     name: komga-net
 
 x-metadata:
-  urls:
-    - https://komga.samskeyti.net/
+  urls: https://komga.samskeyti.net/

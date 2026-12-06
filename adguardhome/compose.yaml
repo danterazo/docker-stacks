@@ -57,5 +57,4 @@ services:
     env_file: common.env
 
 x-metadata:
-  urls:
-    - https://agh.samskeyti.net/
+  urls: https://agh.samskeyti.net/
