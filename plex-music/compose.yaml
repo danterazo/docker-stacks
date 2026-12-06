@@ -8,8 +8,8 @@ services:
     volumes:
       - ./data/plex/:/config/:rw
       - /mnt/backups/:/backups/:rw # LXC bind mount of tank/backups/apps/plex-music
-      - /mnt/music/:/media/music/:rw # LXC bind mount of tank/media/music
-      - /mnt/audiobooks/:/media/audiobooks/:rw # LXC bind mount of tank/media/audiobooks
+      - /mnt/music/:/media/music/:ro # LXC bind mount of tank/media/music
+      - /mnt/audiobooks/:/media/audiobooks/:ro # LXC bind mount of tank/media/audiobooks
       - /transcode/:/transcode/:rw
 
   # TODO: add oauth2

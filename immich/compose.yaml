@@ -11,7 +11,7 @@ services:
     # cpus: 8
     volumes:
       - /tank/media/photos/immich/:/data/:rw
-      - /tank/media/photos/photography/:/external/photography/:rw
+      - /tank/media/photos/photography/:/external/photography/:ro
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
