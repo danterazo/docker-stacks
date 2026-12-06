@@ -31,7 +31,7 @@
     <updated>{{ current_time }}</updated>
     <content type="text">{{_('Popular publications from this catalog based on Downloads.')}}</content>
   </entry>
-  {%endif %}  
+  {%endif %}
   {% if current_user.check_visibility(g.constants.SIDEBAR_BEST_RATED) %}
   <entry>
     <title>{{_('Top Rated Books')}}</title>
@@ -58,7 +58,7 @@
     <updated>{{ current_time }}</updated>
     <content type="text">{{_('Show Random Books')}}</content>
   </entry>
-  {%endif %}  
+  {%endif %}
   {% if current_user.check_visibility(g.constants.SIDEBAR_READ_AND_UNREAD) and not current_user.is_anonymous %}
   <entry>
     <title>{{_('Read Books')}}</title>
@@ -138,7 +138,7 @@
     <content type="text">{{_('Books ordered by file formats')}}</content>
   </entry>
  {% endif %}
- {% if current_user.is_authenticated or g.allow_anonymous %}  
+ {% if current_user.is_authenticated or g.allow_anonymous %}
   <entry>
     <title>{{_('Shelves')}}</title>
     <link  href="{{url_for('opds.feed_shelfindex')}}" type="application/atom+xml;profile=opds-catalog"/>
