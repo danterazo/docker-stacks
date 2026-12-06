@@ -13,3 +13,7 @@ services:
       - ./data:/app/pb_data
     security_opt:
       - no-new-privileges=true
+
+x-metadata:
+  urls:
+    - https://wol.samskeyti.net/

@@ -173,6 +173,6 @@ networks:
   dawarich-net:
     name: dawarich-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://track.samskeyti.net/

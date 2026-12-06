@@ -29,6 +29,6 @@ networks:
   speedtest-net:
     name: speedtest-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://speed.samskeyti.net/

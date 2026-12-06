@@ -57,6 +57,6 @@ networks:
     name: gluetun-net
     enable_ipv6: false
 
-x-dockge:
+x-metadata:
   urls:
     - https://soulseek.samskeyti.net/

@@ -38,6 +38,6 @@ networks:
   dreeve-net:
     name: dreeve-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://bike.samskeyti.net/

@@ -71,7 +71,7 @@ networks:
   plex-video-net:
     name: plex-video-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://plexv.samskeyti.net/
     - http://192.168.30.108:4000/

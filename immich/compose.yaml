@@ -132,6 +132,6 @@ networks:
   immich-net:
     name: immich-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://immich.samskeyti.net/

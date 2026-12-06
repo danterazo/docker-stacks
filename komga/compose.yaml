@@ -18,6 +18,6 @@ networks:
   komga-net:
     name: komga-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://komga.samskeyti.net/

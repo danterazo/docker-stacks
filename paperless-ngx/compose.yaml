@@ -72,6 +72,6 @@ networks:
   paperless-net:
     name: paperless-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://paperless.samskeyti.net/

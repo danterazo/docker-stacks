@@ -10,3 +10,7 @@ services:
       - ./data/:/data:rw
       - /mnt/mega-pool/decentralized/sia/:/storage/:rw
     restart: unless-stopped
+
+x-metadata:
+  urls:
+    - http://localhost:9980/

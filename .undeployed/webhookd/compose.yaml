@@ -10,3 +10,7 @@ services:
       - /root/.ssh/:/root/.ssh/:ro
     env_file: .env
     restart: unless-stopped
+
+x-metadata:
+  urls:
+    - http://localhost:8080/

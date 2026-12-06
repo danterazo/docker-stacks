@@ -55,3 +55,7 @@ services:
     ports:
       - 8070:8080/tcp
     env_file: common.env
+
+x-metadata:
+  urls:
+    - https://agh.samskeyti.net/

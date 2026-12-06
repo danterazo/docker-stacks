@@ -76,3 +76,7 @@ services:
 networks:
   audiomuse-net:
     name: audiomuse-net
+
+x-metadata:
+  urls:
+    - https://muse.samskeyti.net/

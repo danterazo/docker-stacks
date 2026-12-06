@@ -26,6 +26,6 @@ networks:
   hermes-net:
     name: hermes-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://hermes.samskeyti.net/

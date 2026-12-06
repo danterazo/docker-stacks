@@ -20,3 +20,7 @@ services:
       PRIMARY_INTERFACE: eth0
     volumes:
       - ./data/matter/:/data/:rw
+
+x-metadata:
+  urls:
+    - https://home.samskeyti.net/

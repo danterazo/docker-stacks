@@ -62,3 +62,7 @@ services:
 networks:
   caddy-net:
     name: caddy-net
+
+x-metadata:
+  urls:
+    - https://caddyserver.com/

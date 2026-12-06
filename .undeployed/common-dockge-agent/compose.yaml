@@ -24,6 +24,6 @@ volumes:
     name: dockge-agent_db
     external: true
 
-x-dockge:
+x-metadata:
   urls:
     - https://stacks.samskeyti.net/

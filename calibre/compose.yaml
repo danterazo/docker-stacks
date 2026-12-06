@@ -19,6 +19,6 @@ networks:
   calibre-net:
     name: calibre-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://books.samskeyti.net/

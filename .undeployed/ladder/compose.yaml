@@ -38,6 +38,6 @@ networks:
   proxy-net:
     external: true
 
-x-dockge:
+x-metadata:
   urls:
     - https://paywall.samskeyti.net/

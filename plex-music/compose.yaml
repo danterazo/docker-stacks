@@ -35,6 +35,6 @@ networks:
   plex-music-net:
     name: plex-music-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://plexm.samskeyti.net/

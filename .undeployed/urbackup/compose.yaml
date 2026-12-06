@@ -23,6 +23,6 @@ services:
     #devices:
     #  - /dev/zfs:/dev/zfs
 
-x-dockge:
+x-metadata:
   urls:
     - https://backup.samskeyti.net/

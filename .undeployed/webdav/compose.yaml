@@ -36,6 +36,6 @@ networks:
   webdav-net:
     name: webdav-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://webdav.samskeyti.net/

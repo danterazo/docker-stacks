@@ -114,3 +114,7 @@ services:
 networks:
   vllm-net:
     name: vllm-net
+
+x-metadata:
+  urls:
+    - https://vllm.samskeyti.net/

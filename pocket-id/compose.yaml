@@ -24,6 +24,6 @@ networks:
   pocket-id-net:
     name: pocket-id-net
 
-x-dockge:
+x-metadata:
   urls:
     - https://id.samskeyti.net/
