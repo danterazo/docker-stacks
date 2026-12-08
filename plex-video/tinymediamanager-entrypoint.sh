@@ -16,6 +16,8 @@ chown -R "${USER_ID}":"${GROUP_ID}" /data /app/.vnc /dev/stdout|' \
   "${original_startup}" > "${patched_startup}"
 
 grep -qF 'chown "${USER_ID}":"${GROUP_ID}" /app' "${patched_startup}"
+
+/usr/local/bin/enforce-tmm-no-thumbs.py --data-root /data/data
 if grep -qF \
   'chown -R "${USER_ID}":"${GROUP_ID}" /app /data /dev/stdout' \
   "${patched_startup}"; then

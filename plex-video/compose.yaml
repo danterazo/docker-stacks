@@ -52,6 +52,7 @@ services:
       - .secrets
     volumes:
       - ./tinymediamanager-entrypoint.sh:/usr/local/bin/tinymediamanager-entrypoint.sh:ro
+      - ./cron/enforce_tmm_no_thumbs.py:/usr/local/bin/enforce-tmm-no-thumbs.py:ro
       - ./data/tinymediamanager/:/data/:rw
       - /tank/media/videos/:/media/videos/:rw
       - /tank/media/videos/anime/Fractale/:/media/pilot/Fractale/:rw
