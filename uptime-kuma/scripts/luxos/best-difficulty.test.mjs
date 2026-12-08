@@ -321,7 +321,7 @@ test("miner protocol selects XMRig or LuxOS without changing persistent state ke
 		miner: xmrig,
 		state,
 		persist: async () => {},
-		summary: async () => ({ workers: [["kex-xmr-111", "192.168.30.111", 0, 1, 0, 0, 50, 0]] }),
+		summary: async () => ({ kind: "miner", source: "miner", results: { best: [50] } }),
 		notify: async () => {},
 		push: async () => {},
 	});
@@ -341,7 +341,7 @@ test("XMRig proxy zero accepted remains zero and worker IP mismatch does not mat
 	assert.equal(readXmrBest(response, "kex-xmr-111"), 0n);
 });
 
-test("XMRig synthetic record is explicitly labeled", () => {
+test("XMRig record headlines never label the difficulty source", () => {
 	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.114:18090/1/workers" };
 	const content = formatRecordMessage(miner, "0", "50000", {
 		coin: "XMR",
@@ -350,28 +350,44 @@ test("XMRig synthetic record is explicitly labeled", () => {
 		networkSource: "monerod",
 		poolHost: "xmr.samskeyti.net:3333",
 	});
-	assert.match(content, /New synthetic stats difficulty found!/);
+	assert.match(content, /New best difficulty found!/);
+	assert.doesNotMatch(content, /synthetic/i);
 	assert.match(content, /XMR Network: 699.35G/);
 	assert.doesNotMatch(content, /XMR Stats:/);
+});
+
+test("XMRig proxy fallback keeps heartbeats but never tracks records or notifies", async () => {
+	const miner = { name: "XMRig-Miner-111", type: "xmrig", workerName: "kex-xmr-111" };
+	const state = { "XMRig-Miner-111": { highest: "100000", notified: "100000" } };
+	const persisted = [];
+	const notifications = [];
+	const heartbeats = [];
+	const check = async (records) =>
+		checkRecord({
+			miner,
+			state: records,
+			persist: async (next) => persisted.push(next),
+			summary: async () => ({ source: "proxy", workers: [["kex-xmr-111", "192.168.30.111", 0, 5, 0, 0, 250000, 0]] }),
+			notify: async (...args) => notifications.push(args),
+			push: async (...args) => heartbeats.push(args),
+			describe: async () => {
+				throw new Error("describe must not run for proxy fallback");
+			},
+		});
+	await check(state);
+	assert.deepEqual(state, { "XMRig-Miner-111": { highest: "100000", notified: "100000" } });
+	assert.deepEqual(persisted, []);
+	assert.equal(notifications.length, 0);
+	assert.deepEqual(heartbeats, [[miner, "100000", "250000"]]);
+	const empty = {};
+	await check(empty);
+	assert.deepEqual(empty, {});
+	assert.deepEqual(heartbeats[1], [miner, "0", "250000"]);
 });
 
 test("XMRig proxy zero accepted remains zero", () => {
 	const response = { workers: [["kex-xmr-111", "192.168.30.111", 0, 0, 0, 0, 50000, 0]] };
 	assert.equal(readXmrBest(response, "kex-xmr-111"), 0n);
-});
-
-test("XMRig synthetic record is explicitly labeled", () => {
-	const miner = { name: "XMRig-Miner-111", displayName: "XMRig Miner 111", url: "http://192.168.30.114:18090/1/workers" };
-	const content = formatRecordMessage(miner, "0", "50000", {
-		coin: "XMR",
-		synthetic: true,
-		networkDifficulty: 699350270019,
-		networkSource: "monerod",
-		poolHost: "xmr.samskeyti.net:3333",
-	});
-	assert.match(content, /New synthetic stats difficulty found!/);
-	assert.match(content, /XMR Network: 699.35G/);
-	assert.doesNotMatch(content, /XMR Stats:/);
 });
 
 test("XMRig formatting supplies relevant metadata and omits inapplicable fields", () => {

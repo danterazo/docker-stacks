@@ -88,7 +88,7 @@ export function formatRecordMessage(miner, previous, best, details = {}) {
 	const width = Math.max(...fields.map(([label]) => label.length)) + 2;
 	const block = fields.map(([label, value]) => `${`${label}:`.padEnd(width)}${clean(value)}`).join("\n");
 	const networkLabel = details.coin || isXmrig ? ` (${clean(coin)} Network: ${network})` : "";
-	const headline = noShare ? "Solo share status" : details.synthetic ? "New synthetic stats difficulty found!" : "New best difficulty found!";
+	const headline = noShare ? "Solo share status" : "New best difficulty found!";
 	return `\u{1F4C8} ${headline}\nDiff: **${formatDifficulty(best)}**${networkLabel}\n\`\`\`text\n${block}\n\`\`\``;
 }
 
@@ -119,7 +119,14 @@ export function recordDetails(best, configResponse, poolsResponse, poolCoins, ne
 }
 
 export async function checkRecord({ miner, state, persist, summary, notify, push, describe = async () => ({}) }) {
-	const observed = readMinerBest(miner, await summary(miner));
+	const summaryResult = await summary(miner);
+	const observed = readMinerBest(miner, summaryResult);
+	if (miner.type === "xmrig" && summaryResult?.source !== "miner") {
+		// The proxy fallback keeps the Kuma heartbeat alive, but quantized proxy
+		// statistics never set records or trigger record notifications.
+		await push(miner, state[miner.name]?.highest ?? "0", String(observed));
+		return;
+	}
 	if (!state[miner.name]) {
 		const baseline = { highest: String(observed), notified: String(observed) };
 		await persist({ ...state, [miner.name]: baseline });
