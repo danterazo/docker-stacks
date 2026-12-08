@@ -278,6 +278,50 @@ def load_object(path: Path) -> Dict[str, Any]:
     return payload
 
 
+def validate_no_thumb_artwork(
+    movies: Dict[str, Any],
+    tv_shows: Dict[str, Any],
+) -> None:
+    forbidden_scraper_types = {'THUMB', 'EXTRATHUMB'}
+    checks = {
+        'movie scraper metadata': set(movies.get('scraperMetadataConfig', []))
+        & forbidden_scraper_types,
+        'movie artwork display': set(movies.get('showArtworkTypes', []))
+        & forbidden_scraper_types,
+        'movie thumb filenames': movies.get('thumbFilenames', []),
+        'movie set thumb filenames': movies.get('movieSetThumbFilenames', []),
+        'movie extra thumbs': movies.get('imageExtraThumbs', False),
+        'TV episode scraper metadata': set(
+            tv_shows.get('episodeScraperMetadataConfig', [])
+        )
+        & {'THUMB'},
+        'TV show scraper metadata': set(
+            tv_shows.get('tvShowScraperMetadataConfig', [])
+        )
+        & {'THUMB', 'SEASON_THUMB'},
+        'TV episode artwork display': set(
+            tv_shows.get('showEpisodeArtworkTypes', [])
+        )
+        & {'THUMB'},
+        'TV season artwork display': set(
+            tv_shows.get('showSeasonArtworkTypes', [])
+        )
+        & {'SEASON_THUMB'},
+        'TV episode thumb filenames': tv_shows.get(
+            'episodeThumbFilenames', []
+        ),
+        'TV season thumb filenames': tv_shows.get(
+            'seasonThumbFilenames', []
+        ),
+        'TV show thumb filenames': tv_shows.get('thumbFilenames', []),
+    }
+    enabled = [name for name, value in checks.items() if value]
+    if enabled:
+        raise TmmMaintenanceError(
+            'TMM thumbnail artwork is enabled: ' + ', '.join(enabled)
+        )
+
+
 def inspect_tmm() -> TmmConnection:
     inspected = run_json(['docker', 'inspect', TMM_CONTAINER])
     if not isinstance(inspected, list) or len(inspected) != 1:
@@ -321,6 +365,7 @@ def inspect_tmm() -> TmmConnection:
     settings = load_object(mounted_root / 'data' / 'tmm.json')
     movies = load_object(mounted_root / 'data' / 'movies.json')
     tv_shows = load_object(mounted_root / 'data' / 'tvShows.json')
+    validate_no_thumb_artwork(movies=movies, tv_shows=tv_shows)
     api_key = settings.get('httpApiKey') or settings.get('apiKey')
     if not api_key or not isinstance(api_key, str):
         raise TmmMaintenanceError('TMM HTTP API key is unavailable')

@@ -193,6 +193,36 @@ class TmmNativeUpdateTests(unittest.TestCase):
         )
 
 
+    def test_thumbnail_policy_accepts_disabled_artwork(self):
+        tmm_native_update.validate_no_thumb_artwork(
+            movies={
+                'scraperMetadataConfig': ['POSTER', 'FANART'],
+                'showArtworkTypes': ['POSTER', 'FANART'],
+                'thumbFilenames': [],
+                'movieSetThumbFilenames': [],
+                'imageExtraThumbs': False,
+            },
+            tv_shows={
+                'episodeScraperMetadataConfig': ['TITLE'],
+                'tvShowScraperMetadataConfig': ['POSTER'],
+                'showEpisodeArtworkTypes': [],
+                'showSeasonArtworkTypes': ['SEASON_POSTER'],
+                'episodeThumbFilenames': [],
+                'seasonThumbFilenames': [],
+                'thumbFilenames': [],
+            },
+        )
+
+    def test_thumbnail_policy_rejects_enabled_artwork(self):
+        with self.assertRaisesRegex(
+            tmm_native_update.TmmMaintenanceError,
+            'TV episode scraper metadata',
+        ):
+            tmm_native_update.validate_no_thumb_artwork(
+                movies={},
+                tv_shows={'episodeScraperMetadataConfig': ['THUMB']},
+            )
+
     def test_unknown_entity_is_rejected(self):
         with self.assertRaises(tmm_native_update.TmmMaintenanceError):
             tmm_native_update.build_commands(entity='music')
