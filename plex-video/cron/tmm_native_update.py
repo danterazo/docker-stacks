@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import time
+import http.client
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -421,16 +422,35 @@ class TmmClient:
             headers=headers,
             method='POST' if payload is not None else 'GET',
         )
-        try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                raw = response.read()
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode('utf-8', errors='replace').strip()
-            raise TmmMaintenanceError(
-                f'TMM {endpoint} returned HTTP {error.code}: {detail}'
-            ) from error
-        except urllib.error.URLError as error:
-            raise TmmMaintenanceError(f'TMM {endpoint} request failed') from error
+        attempts = 3
+        for attempt in range(1, attempts + 1):
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    raw = response.read()
+                break
+            except urllib.error.HTTPError as error:
+                detail = error.read().decode('utf-8', errors='replace').strip()
+                raise TmmMaintenanceError(
+                    f'TMM {endpoint} returned HTTP {error.code}: {detail}'
+                ) from error
+            except (
+                http.client.RemoteDisconnected,
+                ConnectionResetError,
+                TimeoutError,
+                urllib.error.URLError,
+            ) as error:
+                if attempt == attempts:
+                    raise TmmMaintenanceError(
+                        f'TMM {endpoint} transient request failure after '
+                        f'{attempts} attempts: {type(error).__name__}'
+                    ) from error
+                print(
+                    f'[TMM] {endpoint} transient connection failure '
+                    f'({type(error).__name__}); retrying {attempt + 1}/{attempts}',
+                    file=sys.stderr,
+                    flush=True,
+                )
+                time.sleep(5)
         try:
             result = json.loads(raw)
         except json.JSONDecodeError as error:

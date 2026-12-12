@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 
+import http.client
 import unittest
+from unittest import mock
+import urllib.error
 
 import tmm_native_update
 
@@ -222,6 +225,73 @@ class TmmNativeUpdateTests(unittest.TestCase):
                 movies={},
                 tv_shows={'episodeScraperMetadataConfig': ['THUMB']},
             )
+
+    def test_request_retries_transient_disconnect(self):
+        client = tmm_native_update.TmmClient(
+            connection=tmm_native_update.TmmConnection(
+                base_url='http://127.0.0.1:7878/api',
+                api_key='test-key',
+                connectors={'movie': 'PLEX', 'tvshow': 'PLEX'},
+            )
+        )
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"message":"OK","data":{}}'
+        with mock.patch.object(
+            tmm_native_update.urllib.request,
+            'urlopen',
+            side_effect=[http.client.RemoteDisconnected('closed'), response],
+        ) as urlopen, mock.patch.object(tmm_native_update.time, 'sleep') as sleep:
+            self.assertEqual(client.request(endpoint='system'), {'message': 'OK', 'data': {}})
+        self.assertEqual(urlopen.call_count, 2)
+        sleep.assert_called_once_with(5)
+
+    def test_request_does_not_retry_http_error(self):
+        client = tmm_native_update.TmmClient(
+            connection=tmm_native_update.TmmConnection(
+                base_url='http://127.0.0.1:7878/api',
+                api_key='test-key',
+                connectors={'movie': 'PLEX', 'tvshow': 'PLEX'},
+            )
+        )
+        error = urllib.error.HTTPError(
+            url='http://127.0.0.1:7878/api/system',
+            code=500,
+            msg='server error',
+            hdrs=None,
+            fp=mock.MagicMock(read=lambda: b'failed'),
+        )
+        with mock.patch.object(
+            tmm_native_update.urllib.request,
+            'urlopen',
+            side_effect=error,
+        ) as urlopen:
+            with self.assertRaisesRegex(
+                tmm_native_update.TmmMaintenanceError,
+                'HTTP 500',
+            ):
+                client.request(endpoint='system')
+        self.assertEqual(urlopen.call_count, 1)
+
+    def test_request_stops_after_three_transient_failures(self):
+        client = tmm_native_update.TmmClient(
+            connection=tmm_native_update.TmmConnection(
+                base_url='http://127.0.0.1:7878/api',
+                api_key='test-key',
+                connectors={'movie': 'PLEX', 'tvshow': 'PLEX'},
+            )
+        )
+        with mock.patch.object(
+            tmm_native_update.urllib.request,
+            'urlopen',
+            side_effect=ConnectionResetError('reset'),
+        ) as urlopen, mock.patch.object(tmm_native_update.time, 'sleep') as sleep:
+            with self.assertRaisesRegex(
+                tmm_native_update.TmmMaintenanceError,
+                'after 3 attempts',
+            ):
+                client.request(endpoint='system')
+        self.assertEqual(urlopen.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
 
     def test_unknown_entity_is_rejected(self):
         with self.assertRaises(tmm_native_update.TmmMaintenanceError):
