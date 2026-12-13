@@ -1,0 +1,3 @@
+# compose injects runtime configuration and environment after the image is built
+*
+!Dockerfile
