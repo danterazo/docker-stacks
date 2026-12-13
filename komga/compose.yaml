@@ -11,6 +11,7 @@ services:
       - ./data/:/config/:rw
       - /tank/media/books/manga/:/data/manga/:ro
       - /tank/media/books/webcomics/:/data/webcomics/:ro
+      - /tank/media/books/comics/:/data/comics/:ro
     networks:
       - komga-net
 
