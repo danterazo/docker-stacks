@@ -1,0 +1,44 @@
+services:
+  llama:
+    container_name: llama-nvidia
+    image: ${LLAMA_IMAGE}
+    restart: unless-stopped
+    runtime: nvidia
+    cpus: 8
+    env_file: .env
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --models-preset
+      - /config/models.ini
+      - --models-max
+      - "1"
+      - --models-memory-margin
+      - "${LLAMA_MEMORY_MARGIN}"
+      - --sleep-idle-seconds
+      - "${LLAMA_SLEEP_IDLE_SECONDS}"
+      - --no-warmup
+    ports:
+      - ${LLAMA_PORT}:8080/tcp
+    volumes:
+      - /tank/models/language/:/models/:ro
+      - ./config/:/config/:ro
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:8080/health]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - llama-nvidia-net
+
+networks:
+  llama-nvidia-net:
+    name: llama-nvidia-net
+
+x-metadata:
+  lxc: 126
