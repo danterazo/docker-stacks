@@ -1,10 +1,13 @@
 services:
   llama:
-    container_name: llama-cerulean
+    container_name: llama-cuda
     image: ${LLAMA_IMAGE}
     restart: unless-stopped
-    cpus: 4
+    runtime: nvidia
+    cpus: 8
     env_file: .env
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
     command:
       - --host
       - 0.0.0.0
@@ -14,6 +17,8 @@ services:
       - /config/models.ini
       - --models-max
       - "1"
+      - --models-memory-margin
+      - "${LLAMA_MEMORY_MARGIN}"
       - --sleep-idle-seconds
       - "${LLAMA_SLEEP_IDLE_SECONDS}"
       - --no-warmup
@@ -27,13 +32,13 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 30s
     networks:
-      - llama-cerulean-net
+      - llama-cuda-net
 
 networks:
-  llama-cerulean-net:
-    name: llama-cerulean-net
+  llama-cuda-net:
+    name: llama-cuda-net
 
 x-metadata:
-  lxc: 101
+  lxc: 151

@@ -2,7 +2,7 @@ schema_version: 1
 
 last_updated:
   date: "2026-12-14"
-  timestamp: "1:16:34 PM"
+  timestamp: "4:13:00 PM"
 
 cluster:
   entrypoint:
@@ -20,10 +20,10 @@ docker_guests:
     pool: prod
     type: lxc
     tags: [docker, security]
-  101:
-    hostname: llama-cerulean
+  152:
+    hostname: llama-openvino
     node: cerulean
-    address: 192.168.30.101
+    address: 192.168.30.152
     pool: dev
     type: lxc
     tags: [ai, docker]
@@ -139,10 +139,10 @@ docker_guests:
     pool: prod
     type: lxc
     tags: [docker]
-  126:
-    hostname: llama-nvidia
+  151:
+    hostname: llama-cuda
     node: kex
-    address: 192.168.30.126
+    address: 192.168.30.151
     pool: dev
     type: lxc
     tags: [ai, docker, gpu]
