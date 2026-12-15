@@ -34,6 +34,20 @@ for name in "${hosts[@]}"; do
       fi
       model_dir=${model//[^a-zA-Z0-9._-]/_}
       mkdir -p "$endpoint_dir/$model_dir"
+
+      smoke_run_id="${run_id}-smoke"
+      "$root/scripts/run" lmms-eval eval \
+        --model openai \
+        --model_args "model=$model,base_url=$base_url,timeout=900,strict_generation=true,max_retries=1,retry_backoff_s=1,num_concurrent=1" \
+        --tasks mme \
+        --limit 2 \
+        --batch_size 1 \
+        --log_samples \
+        --output_path "/results/$smoke_run_id/$name/$model_dir/lmms" \
+        2>&1 | sed -E 's/hf_[A-Za-z0-9]+/<redacted-hf>/g; s/sk-strata-[A-Za-z0-9]+/<redacted-strata>/g' \
+        | tee "$endpoint_dir/$model_dir/smoke.log"
+      "$root/scripts/verify-vision-run" "$smoke_run_id" "$name" "$model_dir" mme 2
+
       "$root/scripts/run" lmms-eval eval \
         --model openai \
         --model_args "model=$model,base_url=$base_url,timeout=900,strict_generation=true,max_retries=1,retry_backoff_s=1,num_concurrent=1" \
