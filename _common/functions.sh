@@ -20,6 +20,13 @@ dpull() {
 		return 1
 	fi
 
+	# normalize Git account context; non-login/bootstrap shells may inherit root HOME or Git vars
+	case $(id -un) in
+		dante) export HOME=/home/dante ;;
+		root) export HOME=/root ;;
+	esac
+	unset GIT_DIR GIT_WORK_TREE GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM
+
 	# ensure /docker is trusted by git regardless of ownership context
 	git config --global --replace-all safe.directory /docker || true
 
