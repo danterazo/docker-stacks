@@ -11,6 +11,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./data:/app/pb_data
+      - ./wol-udp.sh:/usr/local/bin/wol-udp:ro
     security_opt:
       - no-new-privileges=true
 
