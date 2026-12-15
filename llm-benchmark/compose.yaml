@@ -1,0 +1,58 @@
+x-metadata:
+  lxc: 153
+
+x-common: &common
+  profiles: [tools]
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  networks: [default]
+  volumes:
+    - /var/lib/llm-benchmark/results:/results:rw
+
+services:
+  aider:
+    <<: *common
+    image: llm-benchmark-aider:5dc9490b
+    build:
+      context: .
+      dockerfile: aider/Dockerfile
+    entrypoint: [aider]
+  harbor:
+    <<: *common
+    image: llm-benchmark-harbor:0.28.0
+    build:
+      context: .
+      args:
+        PROJECT: harbor
+    entrypoint: [harbor]
+  lmms-eval:
+    <<: *common
+    image: llm-benchmark-lmms-eval:0.7.4-cpu
+    build:
+      context: .
+      args:
+        PROJECT: lmms-eval
+    entrypoint: [lmms-eval]
+    environment:
+      HF_HOME: /hf-cache
+      HF_DATASETS_CACHE: /hf-cache/datasets
+      HUGGINGFACE_HUB_CACHE: /hf-cache/hub
+    volumes:
+      - lmms-cache:/hf-cache:rw
+      - /var/lib/llm-benchmark/results:/results:rw
+  swebench:
+    <<: *common
+    image: llm-benchmark-swebench:5.0.2
+    build:
+      context: .
+      args:
+        PROJECT: swebench
+    entrypoint: [python, -m, swebench.harness.run_evaluation]
+
+volumes:
+  lmms-cache:

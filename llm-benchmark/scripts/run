@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (return 0 2>/dev/null); then
+  echo 'run this script; do not source it' >&2
+  return 1
+fi
+cd "$(dirname "$0")/.."
+case ${1:-} in
+  aider) shift; exec docker compose --profile tools run --rm aider "$@" ;;
+  harbor) shift; exec docker compose --profile tools run --rm harbor "$@" ;;
+  lmms|lmms-eval) shift; exec docker compose --profile tools run --rm lmms-eval "$@" ;;
+  swe|swebench) shift; exec docker compose --profile tools run --rm swebench "$@" ;;
+  *) echo 'usage: scripts/run {aider|harbor|lmms-eval|swebench} [args...]' >&2; exit 2 ;;
+esac

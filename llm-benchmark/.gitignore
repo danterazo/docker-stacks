@@ -1,0 +1,10 @@
+.tools/
+aider/
+lmms-tasks/
+compose.resolved.yaml
+*.env
+*.env.*
+.creds/
+*secret*
+*credential*
+*token*
