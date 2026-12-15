@@ -4,6 +4,7 @@ x-metadata:
 x-common: &common
   profiles: [tools]
   read_only: true
+  user: "1000:1000"
   tmpfs:
     - /tmp
   cap_drop:
