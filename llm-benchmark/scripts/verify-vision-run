@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (return 0 2>/dev/null); then
+  echo 'run this script; do not source it' >&2
+  return 1
+fi
+
+run_id=${1:?usage: verify-vision-run RUN_ID [HOST] [MODEL_DIR] [TASK] [SAMPLE_LIMIT]}
+host=${2:-}
+model_dir=${3:-}
+task=${4:-}
+sample_limit=${5:-}
+run_dir=/var/lib/llm-benchmark/results/$run_id
+[[ -d $run_dir ]] || { echo "missing run: $run_dir" >&2; exit 1; }
+
+python3 - "$run_dir" "$host" "$model_dir" "$task" "$sample_limit" <<'PYTHON'
+import json, pathlib, sys
+root=pathlib.Path(sys.argv[1])
+host, model_dir, task, sample_limit=sys.argv[2:]
+base=root/host/model_dir if host and model_dir else root
+results=list(base.rglob('*results.json'))
+samples=list(base.rglob('*samples*.jsonl'))
+if not results:
+    raise SystemExit(f'{base}: no aggregate result JSON')
+if not samples:
+    raise SystemExit(f'{base}: no sample JSONL')
+sample_count=sum(sum(1 for _ in path.open()) for path in samples)
+if sample_limit and sample_count != int(sample_limit):
+    raise SystemExit(f'{base}: expected {sample_limit} samples, found {sample_count}')
+if task and task not in json.loads(results[-1].read_text()).get('results', {}):
+    raise SystemExit(f'{base}: missing {task} result')
+output_tokens=0
+for path in samples:
+    for line in path.open():
+        sample=json.loads(line)
+        output_tokens += sum(int(item.get('output_tokens', 0) or 0) for item in sample.get('token_counts', []))
+if output_tokens <= 0:
+    raise SystemExit(f'{base}: no generated output tokens')
+print(json.dumps({'result_file':str(results[-1]),'samples':sample_count,'output_tokens':output_tokens},sort_keys=True))
+PYTHON
