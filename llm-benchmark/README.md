@@ -32,3 +32,7 @@ scripts/run swebench --help
 ```
 
 Each command is a one-shot profile service. Results bind-mount only `/var/lib/llm-benchmark/results` at `/results`. Containers receive no `/configs`, GPU, Docker socket, or secret mounts. Endpoint credentials must be supplied only for a concrete run and must not be written to this checkout.
+
+## Runtime Credentials
+
+Pass Hugging Face and OpenAI-compatible endpoint credentials through `HF_TOKEN` and `OPENAI_API_KEY`. Do not write token values into Compose files, lockfiles, command-line model arguments, logs, or Git.

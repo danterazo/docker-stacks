@@ -42,6 +42,8 @@ services:
       HF_HOME: /hf-cache
       HF_DATASETS_CACHE: /hf-cache/datasets
       HUGGINGFACE_HUB_CACHE: /hf-cache/hub
+      HF_TOKEN: ${HF_TOKEN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:
       - lmms-cache:/hf-cache:rw
       - /var/lib/llm-benchmark/results:/results:rw
