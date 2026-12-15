@@ -1,7 +1,7 @@
 services:
-  vllm:
+  vllm-rocm:
     image: ghcr.io/opengfx1030/vllm-rdna:v0.34.0-1-rocm7.14.0
-    container_name: vllm
+    container_name: vllm-rocm
     user: 1000:1000
     group_add:
       - ${VIDEO_GID:?Set VIDEO_GID in .env}
@@ -109,11 +109,11 @@ services:
       retries: 5
       start_period: 15m
     networks:
-      - vllm-net
+      - vllm-rocm-net
 
 networks:
-  vllm-net:
-    name: vllm-net
+  vllm-rocm-net:
+    name: vllm-rocm-net
 
 x-metadata:
   url: https://vllm.samskeyti.net/

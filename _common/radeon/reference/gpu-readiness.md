@@ -79,7 +79,7 @@ measured. At the user's request, testing stopped and both caps remain 120 W.
 ## vLLM Update: 2026-11-21
 
 Two V620s are now passed through. The vLLM smoke test has run on both GPUs;
-see [`vllm/README.md`](../../../vllm/README.md) for the tested configuration,
+see [`vllm-rocm/README.md`](../../../vllm-rocm/README.md) for the tested configuration,
 limitations and current power-cap observations. The baseline below is historical.
 
 ## Observed Guest Baseline: 2026-11-21

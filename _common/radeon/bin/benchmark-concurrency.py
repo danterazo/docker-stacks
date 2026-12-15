@@ -18,8 +18,8 @@ MODULE = Path(__file__).with_name('benchmark-powercaps.py')
 spec = importlib.util.spec_from_file_location('powercaps', MODULE)
 powercaps = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(powercaps)
-COMPOSE = Path('/docker/vllm/compose.yaml')
-ENV_FILE = Path('/docker/vllm/.env')
+COMPOSE = Path('/docker/vllm-rocm/compose.yaml')
+ENV_FILE = Path('/docker/vllm-rocm/.env')
 
 
 def command(args):
@@ -28,7 +28,7 @@ def command(args):
 
 def deploy(override):
     print(command(['docker', 'compose', '--env-file', str(ENV_FILE), '-f', str(COMPOSE), '-f', str(override),
-                   'up', '-d', '--no-deps', '--pull', 'never', 'vllm']), flush=True)
+                   'up', '-d', '--no-deps', '--pull', 'never', 'vllm-rocm']), flush=True)
 
 
 def main():
@@ -40,7 +40,7 @@ def main():
     parser.add_argument('--prompt-repeats', type=int, default=160)
     parser.add_argument('--output-tokens', type=int, default=256)
     parser.add_argument('--base-url', default='http://192.168.30.150:8000')
-    parser.add_argument('--api-key-file', type=Path, default=Path('/docker/vllm/.secrets'))
+    parser.add_argument('--api-key-file', type=Path, default=Path('/docker/vllm-rocm/.secrets'))
     args = parser.parse_args()
     if args.rounds < 1 or any(c not in [1, 2, 4] for c in args.clients):
         parser.error('Use positive rounds and cohort sizes 1, 2, or 4')
@@ -53,7 +53,7 @@ def main():
                 parser.error(f'Unsupported cap {cap}')
     args.output.mkdir(parents=True, exist_ok=False)
     api_key = powercaps.load_api_key(args.api_key_file)
-    current = json.loads(command(['docker', 'inspect', 'vllm']))[0]
+    current = json.loads(command(['docker', 'inspect', 'vllm-rocm']))[0]
     original_command = current['Config']['Cmd']
     new_command = original_command.copy()
     index = new_command.index('--max-num-seqs') + 1
@@ -61,7 +61,7 @@ def main():
     original_override = args.output / 'restore-command.json'
     benchmark_override = args.output / 'four-sequences.json'
     for path, value in [(original_override, original_command), (benchmark_override, new_command)]:
-        path.write_text(json.dumps({'services': {'vllm': {'command': value}}}, indent=2) + '\n')
+        path.write_text(json.dumps({'services': {'vllm-rocm': {'command': value}}}, indent=2) + '\n')
     metadata = {'original_command': original_command, 'benchmark_command': new_command,
                 'clients': args.clients, 'caps_w': args.caps, 'rounds': args.rounds,
                 'prompt_repeats': args.prompt_repeats, 'output_tokens': args.output_tokens,

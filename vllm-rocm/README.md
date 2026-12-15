@@ -1,4 +1,4 @@
-# Radeon vLLM
+# ROCm vLLM
 
 The Compose service is configured to serve a local Hugging Face safetensors
 checkpoint over the OpenAI-compatible API on `192.168.30.150:8000` and
@@ -73,10 +73,10 @@ and 66/81/58 °C on the two GPUs. Stop or adjust long load if cooling is
 inadequate; those junction readings approached the benchmark's 90 °C cutoff.
 
 ```bash
-cd /docker/vllm
+cd /docker/vllm-rocm
 docker compose config --quiet
 docker compose up -d
-docker compose logs -f vllm
+docker compose logs -f vllm-rocm
 curl https://vllm.samskeyti.net/v1/models \
   -H "Authorization: Bearer $VLLM_API_KEY"
 curl https://vllm.samskeyti.net/v1/chat/completions \
@@ -109,7 +109,7 @@ idempotent and pins both Aider and the exercise dataset. It never starts a
 long-running benchmark service, and the container is removed after each run.
 
 ```bash
-cd /docker/vllm
+cd /docker/vllm-rocm
 scripts/run-aider-benchmark.sh setup
 scripts/run-aider-benchmark.sh run qwen36-smoke 1 1 python 1
 scripts/run-aider-benchmark.sh run qwen36-agents 30 6 cpp,go,java,javascript,python,rust 2
@@ -238,7 +238,7 @@ not mounted into this LXC; its original files remain on the NAS.
 To download or verify the pinned Hugging Face model list in this LXC, use:
 
 ```bash
-cd /docker/vllm
+cd /docker/vllm-rocm
 VLLM_MODEL_ROOT=/models/safetensors python3 download-models.py
 ```
 

@@ -132,7 +132,7 @@ code never authorizes a deployment.
 	IPInfo alias.
 - Keep `_common/` for helpers shared across stacks or hosts. Radeon fan and
 	power helpers shared by the VM and host live under `_common/radeon/`;
-	include that directory only in the `radeon-vm`, `vllm` and `llama-cpp`
+	include that directory only in the `radeon-vm`, `vllm-rocm` and `llama-cpp`
 	sparse-checkout profiles.
 - Prefer one public `.env` and one ignored `.secrets` file per stack, with
 	commented sections instead of separate VPN secret files unless isolation

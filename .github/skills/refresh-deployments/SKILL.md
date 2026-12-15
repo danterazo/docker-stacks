@@ -138,10 +138,11 @@ here, not in the YAML.
     deploy them there. Tautulli is a service inside the Plex Compose stacks,
     not its own sparse-checkout path. LXCs 102 and 108 are production guests
     with automatic startup; query their state when needed.
-  - VM 105 (`radeon-vm`) retains GPU fallback configurations in `vllm`
+  - VM 105 (`radeon-vm`) retains GPU fallback configurations in `vllm-rocm`
     and `llama-cpp` with shared `_common/radeon` helpers; its containers and
     Ollama assets were removed. Do not start inactive stacks implicitly.
-    LXCs 150 (`vllm`) and 151 (`llama-cpp`) are Docker guests even when only
+    LXC 150 (`vllm`) uses the `vllm-rocm` stack; LXCs 150 and 151
+    (`llama-cpp`) are Docker guests even when only
     tagged `gpu`; a matching stack and verified Docker installation establish
     their placement. Neither a checkout nor an absent GPU proves readiness.
   - Caddy runs on LXCs 203 (Cerulean), 204 (Kex), and 205 (Kveikur) at last

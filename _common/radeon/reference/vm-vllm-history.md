@@ -52,10 +52,10 @@ and 66/81/58 °C on the two GPUs. Stop or adjust long load if cooling is
 inadequate; those junction readings approached the benchmark's 90 °C cutoff.
 
 ```bash
-cd /docker/vllm
+cd /docker/vllm-rocm
 docker compose --env-file .env.vm.local -f compose.vm.yaml config --quiet
 docker compose --env-file .env.vm.local -f compose.vm.yaml up -d
-docker compose --env-file .env.vm.local -f compose.vm.yaml logs -f vllm
+docker compose --env-file .env.vm.local -f compose.vm.yaml logs -f vllm-rocm
 curl http://192.168.30.105:8000/v1/models
 curl http://192.168.30.105:8000/v1/chat/completions \
   -H 'Content-Type: application/json' \
@@ -104,7 +104,7 @@ one, the script resolves the current `main` revision. Mount the local disk and
 run:
 
 ```bash
-cd /docker/vllm
+cd /docker/vllm-rocm
 python3 download-models.py
 ```
 

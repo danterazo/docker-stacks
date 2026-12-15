@@ -8,7 +8,7 @@ drivers, fan profiles, or the boot service.
 
 Reserve an exclusive inference window and finish any fan-control changes first.
 The benchmark requires healthy `amd-fan` monitoring, read access to the
-ignored `/docker/vllm/.secrets` API key, and write access to the detected
+ignored `/docker/vllm-rocm/.secrets` API key, and write access to the detected
 V620s' `power1_cap` controls. On kveikur, `amd-cap` reports caps
 without writes; setting caps requires root. Permanent user ownership of sysfs
 controls is unnecessary.

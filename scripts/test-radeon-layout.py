@@ -40,7 +40,7 @@ dante_git() {
 
     def test_vm_profile_includes_split_stacks_and_shared_helpers(self):
         patterns = self.run_profile('radeon-vm', ['/radeon-vm/', '!/_common/radeon/'])
-        self.assertNotIn('/vllm/', patterns)
+        self.assertNotIn('/vllm-rocm/', patterns)
         self.assertIn('/llama-cpp/', patterns)
         self.assertIn('/_common/', patterns)
         self.assertIn('/radeon-vm/', patterns)
@@ -52,10 +52,10 @@ dante_git() {
         self.assertIn('!/_common/radeon/', patterns)
 
     def test_radeon_lxcs_include_shared_helpers(self):
-        for hostname in ('vllm', 'llama-cpp'):
+        for hostname, stack in (('vllm', 'vllm-rocm'), ('llama-cpp', 'llama-cpp')):
             with self.subTest(hostname=hostname):
                 patterns = self.run_profile(hostname, ['!/_common/radeon/'])
-                self.assertIn('/' + hostname + '/', patterns)
+                self.assertIn('/' + stack + '/', patterns)
                 self.assertNotIn('!/_common/radeon/', patterns)
 
 
@@ -135,7 +135,7 @@ class DeepDeployTests(unittest.TestCase):
         code = code.replace('cd /docker\n', 'cd "$TEST_ROOT"\n', 1)
         code = code.replace('source /docker/_common/functions.sh', 'source "$TEST_HELPERS"', 1)
         code = code.replace('for app_dir in /docker/*/;', 'for app_dir in "$TEST_ROOT"/*/;', 1)
-        code = code.replace('== /docker/vllm', '== "$TEST_ROOT/vllm"')
+        code = code.replace('== /docker/vllm-rocm', '== "$TEST_ROOT/vllm-rocm"')
         code = code.replace('== /docker/llama-cpp', '== "$TEST_ROOT/llama-cpp"')
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

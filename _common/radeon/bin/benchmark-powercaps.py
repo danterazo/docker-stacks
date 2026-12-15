@@ -258,7 +258,7 @@ def main():
     parser.add_argument('--output-tokens', type=int, default=192)
     parser.add_argument('--cutoff-c', type=float, default=90)
     parser.add_argument('--base-url', default='http://192.168.30.150:8000')
-    parser.add_argument('--api-key-file', type=Path, default=Path('/docker/vllm/.secrets'))
+    parser.add_argument('--api-key-file', type=Path, default=Path('/docker/vllm-rocm/.secrets'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--decode-cap', type=int,
                         help='Switch both GPUs to this cap after the first output token')

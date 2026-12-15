@@ -116,6 +116,7 @@ declare -A HOST_APPS=(
 	["nvidia-vm"]='immich plex-video audiomuse'
 	["radeon-vm"]='llama-cpp'
 	["paperless-ngx"]='paperless-ngx'
+	["vllm"]='vllm-rocm'
 )
 
 : 'SYSTEM CONFIG'
@@ -339,9 +340,9 @@ esac
 dante_git -C "${HOME_DIR}" sparse-checkout set --no-cone "${unique_sparse_paths[@]}" || exit 1
 
 # move to app dir if the host contains only a single stack
-if [ -d "${HOME_DIR}/${HOST_NAME}" ]; then
+if [ "${#host_apps[@]}" -eq 1 ] && [ -d "${HOME_DIR}/${host_apps[0]}" ]; then
 	# should exist in single-stack hosts
-	cd "${HOME_DIR}/${HOST_NAME}"
+	cd "${HOME_DIR}/${host_apps[0]}"
 else
 	# should exist in both single-stack and multi-stack hosts
 	cd "${HOME_DIR}"

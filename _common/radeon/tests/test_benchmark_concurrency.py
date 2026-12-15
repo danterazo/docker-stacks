@@ -35,7 +35,7 @@ class ConcurrencyTests(unittest.TestCase):
     def run_main(self, request_effect):
         deployed = []
         def deploy(path):
-            deployed.append(json.loads(path.read_text())['services']['vllm']['command'])
+            deployed.append(json.loads(path.read_text())['services']['vllm-rocm']['command'])
         inspect = json.dumps([{'Config': {'Cmd': ['serve', '/model', '--max-num-seqs', '1']},
                                'Image': 'test-image'}])
         metrics = {'num_requests_running': 0, 'num_requests_waiting': 0, 'prefix_cache_hits_total': 0}
@@ -70,9 +70,9 @@ class ConcurrencyTests(unittest.TestCase):
                 mock.patch('builtins.print'):
             benchmark.deploy(override)
         command.assert_called_once_with([
-            'docker', 'compose', '--env-file', '/docker/vllm/.env',
-            '-f', '/docker/vllm/compose.yaml', '-f', str(override),
-            'up', '-d', '--no-deps', '--pull', 'never', 'vllm',
+            'docker', 'compose', '--env-file', '/docker/vllm-rocm/.env',
+            '-f', '/docker/vllm-rocm/compose.yaml', '-f', str(override),
+            'up', '-d', '--no-deps', '--pull', 'never', 'vllm-rocm',
         ])
 
     def test_restore_after_success(self):
