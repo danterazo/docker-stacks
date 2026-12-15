@@ -2,16 +2,19 @@
   "endpoints": [
     {
       "name": "kex",
-      "base_url": "http://192.168.30.151:8080/v1"
+      "base_url": "http://192.168.30.151:8080/v1",
+      "default_model": "qwen3.5-9b-q4"
     },
     {
       "name": "cerulean",
-      "base_url": "http://192.168.30.152:8080/v1"
+      "base_url": "http://192.168.30.152:8080/v1",
+      "default_model": "qwen3.5-2b-q4"
     },
     {
       "name": "ovedur",
       "base_url": "http://100.100.20.10:47832/v1",
-      "auth_env": "STRATA_TOKEN"
+      "auth_env": "STRATA_TOKEN",
+      "default_model": "qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated"
     }
   ]
 }

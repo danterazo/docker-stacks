@@ -65,5 +65,13 @@ requests against one endpoint. A worker is progressing only when model-request
 token counters or persisted sample/result files advance. Container/process
 existence is setup evidence, not benchmark progress.
 
+Model selection is per endpoint: compatible models already reported as loaded
+are first, followed by optional `models` permutations from
+`config/benchmarks.json`, then the endpoint's `default_model` when needed. A
+host with no explicit list and no loaded candidate uses only its default. Models
+on one host run serially; different hosts run concurrently. A model that is not
+loaded and cannot be confirmed compatible remains blocked rather than being
+silently switched or scored as zero.
+
 Keep credentials in process environment only. Do not place token values in
 model arguments, Compose, logs, scripts, or result JSON. The scripts redact token-shaped text from worker logs.

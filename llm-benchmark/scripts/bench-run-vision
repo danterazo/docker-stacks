@@ -12,34 +12,39 @@ run_dir=/var/lib/llm-benchmark/results/$run_id
 manifest=$root/config/benchmarks.json
 
 mkdir -p "$run_dir"
-mapfile -t endpoints < <("$root/scripts/bench-preflight" "$manifest" vision)
+mapfile -t endpoints < <("$root/scripts/bench-preflight" "$manifest" vision 2>"$run_dir/preflight.log" || true)
 if (( ${#endpoints[@]} == 0 )); then
+  cat "$run_dir/preflight.log" >&2
   echo 'no benchmarkable vision endpoints' >&2
   exit 1
 fi
 
 pids=()
-for endpoint in "${endpoints[@]}"; do
-  name=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["name"])' "$endpoint")
-  model=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["model"])' "$endpoint")
-  base_url=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["base_url"])' "$endpoint")
-  auth_env=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get("auth_env", ""))' "$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(json.dumps(next(x for x in p["endpoints"] if x["name"]==sys.argv[2])))' "$manifest" "$name")")
+mapfile -t hosts < <(printf '%s\n' "${endpoints[@]}" | python3 -c 'import json,sys; print("\n".join(dict.fromkeys(json.loads(x)["name"] for x in sys.stdin if x.strip())))')
+for name in "${hosts[@]}"; do
   endpoint_dir="$run_dir/$name"
   mkdir -p "$endpoint_dir"
   (
-    if [[ -n $auth_env && -n ${!auth_env:-} ]]; then
-      export OPENAI_API_KEY=${!auth_env}
-    fi
-    "$root/scripts/run" lmms-eval eval \
-      --model openai \
-      --model_args "model=$model,base_url=$base_url,timeout=900,strict_generation=true,max_retries=1,retry_backoff_s=1,num_concurrent=1" \
-      --tasks mme,mmmu_val,docvqa_val \
-      --limit "$limit" \
-      --batch_size 1 \
-      --log_samples \
-      --output_path "/results/$run_id/$name/lmms" \
-      2>&1 | sed -E 's/hf_[A-Za-z0-9]+/<redacted-hf>/g; s/sk-strata-[A-Za-z0-9]+/<redacted-strata>/g' \
-      | tee "$endpoint_dir/worker.log"
+    while IFS= read -r endpoint; do
+      model=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["model"])' "$endpoint")
+      base_url=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["base_url"])' "$endpoint")
+      auth_env=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["auth_env"])' "$endpoint")
+      if [[ -n $auth_env && -n ${!auth_env:-} ]]; then
+        export OPENAI_API_KEY=${!auth_env}
+      fi
+      model_dir=${model//[^a-zA-Z0-9._-]/_}
+      mkdir -p "$endpoint_dir/$model_dir"
+      "$root/scripts/run" lmms-eval eval \
+        --model openai \
+        --model_args "model=$model,base_url=$base_url,timeout=900,strict_generation=true,max_retries=1,retry_backoff_s=1,num_concurrent=1" \
+        --tasks mme,mmmu_val,docvqa_val \
+        --limit "$limit" \
+        --batch_size 1 \
+        --log_samples \
+        --output_path "/results/$run_id/$name/$model_dir/lmms" \
+        2>&1 | sed -E 's/hf_[A-Za-z0-9]+/<redacted-hf>/g; s/sk-strata-[A-Za-z0-9]+/<redacted-strata>/g' \
+        | tee "$endpoint_dir/$model_dir/worker.log"
+    done < <(printf '%s\n' "${endpoints[@]}" | python3 -c 'import json,sys; n=sys.argv[1]; print("\n".join(x.strip() for x in sys.stdin if x.strip() and json.loads(x)["name"]==n))' "$name")
   ) &
   pids+=("$!:$name")
 done

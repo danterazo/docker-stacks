@@ -11,7 +11,7 @@ mode=${2:-vision}
 command -v curl >/dev/null
 command -v python3 >/dev/null
 python3 - "$manifest" "$mode" <<'PY'
-import json, pathlib, subprocess, sys
+import json, os, pathlib, subprocess, sys
 manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
 mode = sys.argv[2]
 failures = []
@@ -20,7 +20,6 @@ for host in manifest['endpoints']:
     base = host['base_url'].rstrip('/')
     cmd = ['curl', '-sS', '--max-time', '15']
     if host.get('auth_env'):
-        import os
         value = os.environ.get(host['auth_env'], '')
         if not value:
             failures.append(f'{name}: missing {host["auth_env"]}')
@@ -32,21 +31,33 @@ for host in manifest['endpoints']:
         failures.append(f'{name}: /models failed: {probe.stderr.strip()}')
         continue
     try:
-        data = json.loads(probe.stdout).get('data', [])
+        advertised = json.loads(probe.stdout).get('data', [])
     except Exception as exc:
         failures.append(f'{name}: invalid /models JSON: {exc}')
         continue
-    loaded = [m for m in data if m.get('status', {}).get('value') == 'loaded']
-    candidates = loaded or data
-    if not candidates:
-        failures.append(f'{name}: no models advertised')
+    by_id = {m.get('id'): m for m in advertised if m.get('id')}
+    loaded = [m.get('id') for m in advertised if m.get('status', {}).get('value') == 'loaded']
+    explicit = host.get('models') or []
+    default = host.get('default_model')
+    order = loaded + [m for m in explicit if m not in loaded]
+    if default and default not in order:
+        order.append(default)
+    if not order:
+        failures.append(f'{name}: no live or configured models')
         continue
-    if mode == 'vision':
-        candidates = [m for m in candidates if 'image' in m.get('architecture', {}).get('input_modalities', [])]
-        if not candidates:
-            failures.append(f'{name}: no loaded vision model (image input modality missing)')
+    emitted = 0
+    for model_id in dict.fromkeys(order):
+        model = by_id.get(model_id, {})
+        modalities = model.get('architecture', {}).get('input_modalities', [])
+        loaded_now = model.get('status', {}).get('value') == 'loaded'
+        if mode == 'vision' and 'image' not in modalities:
+            reason = 'advertised non-vision model' if modalities else 'vision modality is not confirmed by live metadata'
+            failures.append(f'{name}/{model_id}: {reason}')
             continue
-    print(json.dumps({'name': name, 'base_url': base, 'model': candidates[0]['id'], 'vision': 'image' in candidates[0].get('architecture', {}).get('input_modalities', [])}))
+        print(json.dumps({'name': name, 'base_url': base, 'model': model_id, 'vision': 'image' in modalities, 'loaded': loaded_now, 'default': model_id == default, 'auth_env': host.get('auth_env', '')}))
+        emitted += 1
+    if not emitted:
+        failures.append(f'{name}: no compatible {mode} candidates')
 if failures:
     print('\n'.join(failures), file=sys.stderr)
     sys.exit(1)
