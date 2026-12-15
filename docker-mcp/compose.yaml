@@ -1,7 +1,11 @@
 services:
   discord-mcp:
     container_name: discord-mcp
-    image: saseq/discord-mcp:1.0.0
+    image: docker-mcp-discord:1.0.0
+    build:
+      context: .
+      args:
+        DISCORD_MCP_REF: e134c03714cfadf786b686e3045b92537042a240
     restart: always
     cpus: 1
     env_file:
