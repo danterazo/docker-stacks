@@ -5,40 +5,129 @@ if (return 0 2>/dev/null); then
   return 1
 fi
 
-run_id=${1:?usage: bench-verify RUN_ID}
-run_dir=/var/lib/llm-benchmark/results/$run_id
+run_id=${1:?usage: bench-verify RUN_ID [SAMPLE_LIMIT]}
+if [[ ! $run_id =~ ^[a-zA-Z0-9._-]+$ ]]; then
+  echo 'invalid run id' >&2
+  exit 2
+fi
+sample_limit=${2:-20}
+if [[ ! $sample_limit =~ ^[1-9][0-9]*$ ]]; then
+  echo 'sample limit must be a positive integer' >&2
+  exit 2
+fi
+result_root=${LLM_BENCHMARK_RESULT_ROOT:-/var/lib/llm-benchmark/results}
+run_dir=$result_root/$run_id
 [[ -d $run_dir ]] || { echo "missing run: $run_dir" >&2; exit 1; }
-python3 - "$run_dir" <<'PY'
-import json, pathlib, sys
-root=pathlib.Path(sys.argv[1])
-failures=[]
-for host_dir in sorted(p for p in root.iterdir() if p.is_dir()):
-    results=list(host_dir.rglob('*results.json'))
-    samples=list(host_dir.rglob('*samples*.jsonl'))
-    if not results:
-        failures.append(f'{host_dir.name}: no aggregate result JSON')
+python3 - "$run_dir" "$sample_limit" <<'PYTHON'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+expected_samples = int(sys.argv[2])
+suites = {
+    'mme': ('mme', 'samples_mme.jsonl'),
+    'mmmu_val': ('mmmu_val', 'samples_mmmu_val.jsonl'),
+    'docvqa_val': ('docvqa_val', 'samples_docvqa_public_val.jsonl'),
+}
+failures = []
+verified = 0
+
+for host_dir in sorted(path for path in root.iterdir() if path.is_dir()):
+    model_dirs = sorted(path for path in host_dir.iterdir() if path.is_dir())
+    if not model_dirs:
+        failures.append(f'{host_dir.name}: no model result directories')
         continue
-    d=json.loads(results[-1].read_text())
-    model_args=d.get('config',{}).get('model_args','')
-    if 'api_key=' in model_args or 'token=' in model_args:
-        failures.append(f'{host_dir.name}: credential-like data in model_args')
-    sample_count=sum(sum(1 for _ in p.open()) for p in samples)
-    tasks=d.get('results',{})
-    expected={'mme','mmmu_val','docvqa_val'}
-    missing=sorted(expected-set(tasks))
-    if host_dir.joinpath('lmms').exists() and missing:
-        failures.append(f'{host_dir.name}: missing result tasks: {",".join(missing)}')
-    if sample_count == 0:
-        failures.append(f'{host_dir.name}: no persisted samples')
-    output_tokens=0
-    for sample_file in samples:
-        for line in sample_file.open():
-            sample=json.loads(line)
-            output_tokens += sum(int(x.get('output_tokens',0) or 0) for x in sample.get('token_counts',[]))
-    if output_tokens == 0:
-        failures.append(f'{host_dir.name}: no generated output tokens')
-    print(json.dumps({'host':host_dir.name,'tasks':tasks,'samples':sample_count,'output_tokens':output_tokens,'result_file':str(results[-1])},sort_keys=True))
+
+    for model_dir in model_dirs:
+        lmms_dir = model_dir / 'lmms'
+        if not lmms_dir.is_dir():
+            failures.append(f'{host_dir.name}/{model_dir.name}: missing lmms output directory')
+            continue
+
+        result_files = sorted(
+            lmms_dir.rglob('*results.json'), key=lambda path: path.stat().st_mtime_ns
+        )
+        if not result_files:
+            failures.append(f'{host_dir.name}/{model_dir.name}: no aggregate result JSON')
+            continue
+        try:
+            result = json.loads(result_files[-1].read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            failures.append(f'{host_dir.name}/{model_dir.name}: invalid aggregate result JSON')
+            continue
+
+        if not isinstance(result, dict):
+            failures.append(f'{host_dir.name}/{model_dir.name}: aggregate result is not an object')
+            continue
+        config = result.get('config')
+        if not isinstance(config, dict):
+            config = {}
+        model_args = str(config.get('model_args', '')).lower()
+        if 'api_key=' in model_args or 'token=' in model_args:
+            failures.append(f'{host_dir.name}/{model_dir.name}: credential-like data in model_args')
+
+        task_results = result.get('results', {})
+        if not isinstance(task_results, dict):
+            failures.append(f'{host_dir.name}/{model_dir.name}: aggregate has no task-result object')
+            task_results = {}
+        model_summary = {
+            'host': host_dir.name,
+            'model': model_dir.name,
+            'result_file': str(result_files[-1]),
+            'suites': {},
+        }
+        model_valid = True
+        for task, (result_key, sample_suffix) in suites.items():
+            if result_key not in task_results:
+                failures.append(f'{host_dir.name}/{model_dir.name}: missing result task {result_key}')
+                model_valid = False
+
+            sample_files = sorted(lmms_dir.rglob(f'*{sample_suffix}'))
+            sample_count = 0
+            output_tokens = 0
+            try:
+                for sample_file in sample_files:
+                    with sample_file.open(encoding='utf-8') as stream:
+                        for line in stream:
+                            if not line.strip():
+                                continue
+                            sample = json.loads(line)
+                            sample_count += 1
+                            token_counts = sample.get('token_counts', [])
+                            if isinstance(token_counts, list):
+                                output_tokens += sum(
+                                    int(item.get('output_tokens', 0) or 0)
+                                    for item in token_counts
+                                    if isinstance(item, dict)
+                                )
+            except (OSError, json.JSONDecodeError, TypeError, ValueError, AttributeError):
+                failures.append(f'{host_dir.name}/{model_dir.name}/{task}: invalid sample JSONL')
+                model_valid = False
+                continue
+
+            if sample_count != expected_samples:
+                failures.append(
+                    f'{host_dir.name}/{model_dir.name}/{task}: expected '
+                    f'{expected_samples} samples, found {sample_count}'
+                )
+                model_valid = False
+            if output_tokens <= 0:
+                failures.append(f'{host_dir.name}/{model_dir.name}/{task}: no generated output tokens')
+                model_valid = False
+            model_summary['suites'][task] = {
+                'samples': sample_count,
+                'output_tokens': output_tokens,
+                'result': task_results.get(result_key),
+            }
+
+        print(json.dumps(model_summary, sort_keys=True))
+        verified += int(model_valid)
+
 if failures:
-    print('\n'.join(failures),file=sys.stderr)
+    print('\n'.join(failures), file=sys.stderr)
     sys.exit(1)
-PY
+if verified == 0:
+    print('no complete model results found', file=sys.stderr)
+    sys.exit(1)
+PYTHON
