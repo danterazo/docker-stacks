@@ -39,6 +39,14 @@ Pass Hugging Face and OpenAI-compatible endpoint credentials through `HF_TOKEN` 
 
 ## Coordinator Workflow
 
+Either  or  starts the same
+coordinator workflow below. Treat the phrases as aliases rather than starting
+different benchmark scopes.
+
+Either `Benchmark my GPUs for inference` or `Benchmark my LLMs` starts the same
+coordinator workflow below. Treat the phrases as aliases rather than starting
+different benchmark scopes.
+
 The coordinator discovers live `/v1/models` state before launching work. A
 vision endpoint is eligible only when a loaded model advertises `image` input.
 
