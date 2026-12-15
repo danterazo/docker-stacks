@@ -8,38 +8,51 @@ fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 manifest=${1:-"$root/config/benchmarks.json"}
 mode=${2:-vision}
-command -v curl >/dev/null
 command -v python3 >/dev/null
-python3 - "$manifest" "$mode" <<'PY'
-import json, os, pathlib, subprocess, sys
+python3 - "$manifest" "$mode" <<'PYTHON'
+import json
+import os
+import pathlib
+import sys
+import urllib.error
+import urllib.request
+
 manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
 mode = sys.argv[2]
 failures = []
 for host in manifest['endpoints']:
     name = host['name']
     base = host['base_url'].rstrip('/')
-    cmd = ['curl', '-sS', '--max-time', '15']
+    headers = {}
     if host.get('auth_env'):
+        if not base.startswith('https://'):
+            failures.append(f'{name}: authenticated endpoint must use HTTPS')
+            continue
         value = os.environ.get(host['auth_env'], '')
         if not value:
             failures.append(f'{name}: missing {host["auth_env"]}')
             continue
-        cmd += ['-H', f'Authorization: Bearer {value}']
-    cmd += [base + '/models']
-    probe = subprocess.run(cmd, text=True, capture_output=True)
-    if probe.returncode:
-        failures.append(f'{name}: /models failed: {probe.stderr.strip()}')
+        headers['Authorization'] = f'Bearer {value}'
+    request = urllib.request.Request(base + '/models', headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            raw = response.read(2 * 1024 * 1024 + 1)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        failures.append(f'{name}: /models request failed ({type(exc).__name__})')
+        continue
+    if len(raw) > 2 * 1024 * 1024:
+        failures.append(f'{name}: /models response is too large')
         continue
     try:
-        advertised = json.loads(probe.stdout).get('data', [])
-    except Exception as exc:
-        failures.append(f'{name}: invalid /models JSON: {exc}')
+        advertised = json.loads(raw).get('data', [])
+    except (ValueError, TypeError):
+        failures.append(f'{name}: invalid /models JSON')
         continue
-    by_id = {m.get('id'): m for m in advertised if m.get('id')}
-    loaded = [m.get('id') for m in advertised if m.get('status', {}).get('value') == 'loaded']
+    by_id = {model.get('id'): model for model in advertised if model.get('id')}
+    loaded = [model.get('id') for model in advertised if model.get('status', {}).get('value') == 'loaded']
     explicit = host.get('models') or []
     default = host.get('default_model')
-    order = loaded + [m for m in explicit if m not in loaded]
+    order = loaded + [model for model in explicit if model not in loaded]
     if default and default not in order:
         order.append(default)
     if not order:
@@ -48,17 +61,20 @@ for host in manifest['endpoints']:
     emitted = 0
     for model_id in dict.fromkeys(order):
         model = by_id.get(model_id, {})
-        modalities = model.get('architecture', {}).get('input_modalities', [])
+        architecture = model.get('architecture') or {}
+        modalities = architecture.get('input_modalities', [])
         loaded_now = model.get('status', {}).get('value') == 'loaded'
         if mode == 'vision' and 'image' not in modalities:
             reason = 'advertised non-vision model' if modalities else 'vision modality is not confirmed by live metadata'
             failures.append(f'{name}/{model_id}: {reason}')
             continue
-        print(json.dumps({'name': name, 'base_url': base, 'model': model_id, 'vision': 'image' in modalities, 'loaded': loaded_now, 'default': model_id == default, 'auth_env': host.get('auth_env', '')}))
+        print(json.dumps({'name': name, 'base_url': base, 'model': model_id,
+                          'vision': 'image' in modalities, 'loaded': loaded_now,
+                          'default': model_id == default, 'auth_env': host.get('auth_env', '')}))
         emitted += 1
     if not emitted:
         failures.append(f'{name}: no compatible {mode} candidates')
 if failures:
     print('\n'.join(failures), file=sys.stderr)
     sys.exit(1)
-PY
+PYTHON

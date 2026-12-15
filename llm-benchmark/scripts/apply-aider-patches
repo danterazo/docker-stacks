@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (return 0 2>/dev/null); then
+  echo 'run this script; do not source it' >&2
+  return 1
+fi
+
+root=/docker/llm-benchmark
+repo=$root/aider
+expected_commit=5dc9490bb35f9729ef2c95d00a19ccd30c26339c
+patch=$root/aider-patches/benchmark.patch
+
+[[ -d $repo/.git && ! -L $repo/.git ]] || { echo 'Aider checkout metadata missing or unsafe' >&2; exit 1; }
+[[ -f $patch && ! -L $patch ]] || { echo 'tracked Aider benchmark patch missing or unsafe' >&2; exit 1; }
+actual_commit=$(git -C "$repo" rev-parse HEAD)
+[[ $actual_commit == "$expected_commit" ]] || {
+  echo "Aider checkout revision mismatch: $actual_commit" >&2
+  exit 1
+}
+
+if git -C "$repo" apply --reverse --check "$patch" >/dev/null 2>&1; then
+  echo 'Aider benchmark patch already applied'
+elif git -C "$repo" apply --check "$patch" >/dev/null 2>&1; then
+  git -C "$repo" apply "$patch"
+  echo 'Applied tracked Aider benchmark patch'
+else
+  echo 'Aider benchmark patch does not apply cleanly; preserving the checkout' >&2
+  exit 1
+fi
+
+for name in aider_sandbox.py aider_selection.py; do
+  source=$root/aider-patches/benchmark/$name
+  target=$repo/benchmark/$name
+  [[ -f $source && ! -L $source ]] || { echo "tracked patch module missing or unsafe: $source" >&2; exit 1; }
+  if [[ -e $target || -L $target ]]; then
+    [[ -f $target && ! -L $target ]] || { echo "Aider module path is unsafe: $target" >&2; exit 1; }
+    cmp -s "$source" "$target" || { echo "Aider module differs from tracked patch: $target" >&2; exit 1; }
+  else
+    cp -- "$source" "$target"
+  fi
+done

@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Build the offline Python test image from the pinned Aider environment."""
+
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+VENV_PYTHON = ROOT / 'aider/.venv/bin/python'
+if Path(sys.prefix).resolve() != VENV_PYTHON.parent.parent.resolve():
+    if not VENV_PYTHON.is_file():
+        raise SystemExit(f'Aider virtualenv Python is missing: {VENV_PYTHON}')
+    os.execv(str(VENV_PYTHON), [str(VENV_PYTHON), str(Path(__file__).resolve()), *sys.argv[1:]])
+
+PACKAGES = ('pytest', 'pluggy', 'iniconfig', 'packaging', 'pygments', 'flake8', 'mccabe', 'pycodestyle', 'pyflakes')
+IMAGE = 'llm-benchmark-aider-sandbox:python312'
+BASE_IMAGES = ('llm-benchmark-harbor:0.28.0', 'ubuntu:24.04')
+IMAGE_ID_FILE = Path('/var/lib/llm-benchmark/aider-sandbox-image.json')
+TEMP_ROOT = Path('/tmp/ai/llm-benchmark-aider-sandbox-build')
+
+
+def ensure_temp_root():
+    parent = TEMP_ROOT.parent
+    try:
+        parent_info = parent.lstat()
+    except OSError as exc:
+        raise RuntimeError('task temp parent is missing') from exc
+    if not stat.S_ISDIR(parent_info.st_mode) or parent_info.st_uid != os.geteuid():
+        raise RuntimeError('task temp parent is unsafe')
+    try:
+        TEMP_ROOT.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    info = TEMP_ROOT.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+        raise RuntimeError('task temp directory is unsafe')
+    return TEMP_ROOT
+
+
+def run(command, env, timeout=30):
+    return subprocess.run(command, env=env, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def verify_base_images(env):
+    ids = {}
+    for tag in BASE_IMAGES:
+        inspected = run(['/usr/bin/docker', 'image', 'inspect', '--format', '{{.Id}}', tag], env)
+        if inspected.returncode or not inspected.stdout.strip().startswith('sha256:'):
+            raise RuntimeError(f'missing sandbox base image {tag}; run scripts/dpull-build')
+        ids[tag] = inspected.stdout.strip()
+
+    python_runtime = run(['/usr/bin/docker', 'run', '--rm', '--network=none', '--read-only',
+                          '--entrypoint', '/usr/local/bin/python3.12', BASE_IMAGES[0], '--version'], env)
+    if python_runtime.returncode or not python_runtime.stdout.strip().startswith('Python 3.12.'):
+        raise RuntimeError('Harbor base does not provide the required Python 3.12 runtime')
+    python_files = run(['/usr/bin/docker', 'run', '--rm', '--network=none', '--read-only',
+                        '--entrypoint', '/bin/sh', BASE_IMAGES[0], '-c',
+                        'test -f /usr/local/lib/libpython3.12.so.1.0 && test -d /usr/local/lib/python3.12'], env)
+    if python_files.returncode:
+        raise RuntimeError('Harbor base is missing Python runtime files')
+    ubuntu = run(['/usr/bin/docker', 'run', '--rm', '--network=none', '--read-only',
+                  '--entrypoint', '/bin/sh', BASE_IMAGES[1], '-c',
+                  '. /etc/os-release; printf "%s" "$VERSION_ID"'], env)
+    if ubuntu.returncode or ubuntu.stdout.strip() != '24.04':
+        raise RuntimeError('sandbox base is not Ubuntu 24.04')
+    return ids
+
+
+def main():
+    site = ROOT / 'aider/.venv/lib/python3.12/site-packages'
+    roots = set()
+    package_versions = {}
+    for name in PACKAGES:
+        dist = importlib.metadata.distribution(name)
+        if Path(dist.locate_file('')).resolve() != site.resolve():
+            raise RuntimeError(f'{name} is not from the intended benchmark venv')
+        package_versions[name] = dist.version
+        for entry in dist.files or []:
+            if entry.parts and '..' not in entry.parts and not entry.parts[0].endswith('.pth'):
+                roots.add(entry.parts[0])
+
+    with tempfile.TemporaryDirectory(prefix='build-', dir=ensure_temp_root()) as temp:
+        base = Path(temp)
+        context = base / 'context'
+        packages = context / 'packages'
+        packages.mkdir(parents=True)
+        shutil.copyfile(ROOT / 'Dockerfile.aider-sandbox', context / 'Dockerfile')
+        for name in sorted(roots):
+            src = site / name
+            if not src.exists():
+                continue
+            if src.is_symlink() or (src.is_dir() and any(path.is_symlink() for path in src.rglob('*'))):
+                raise ValueError(f'unsafe package entry: {src}')
+            if src.is_dir():
+                shutil.copytree(src, packages / name, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+            elif src.is_file():
+                shutil.copyfile(src, packages / name)
+            else:
+                raise ValueError(f'unsafe package entry: {src}')
+        config = base / 'config'
+        config.mkdir()
+        env = {'PATH': '/usr/bin:/bin', 'HOME': str(config), 'DOCKER_CONFIG': str(config),
+               'DOCKER_BUILDKIT': '0'}
+        base_ids = verify_base_images(env)
+        print('Building sandbox image offline from verified local bases', flush=True)
+        subprocess.run(['/usr/bin/docker', 'build', '--network=none', '--pull=false', '-t', IMAGE, str(context)],
+                       env=env, check=True, timeout=600)
+
+    inspected = run(['/usr/bin/docker', 'image', 'inspect', '--format', '{{.Id}}', IMAGE], env)
+    if inspected.returncode or not inspected.stdout.strip().startswith('sha256:'):
+        raise RuntimeError('built sandbox image ID could not be verified')
+    try:
+        directory_info = IMAGE_ID_FILE.parent.lstat()
+    except OSError as exc:
+        raise RuntimeError('benchmark result root is missing') from exc
+    if not stat.S_ISDIR(directory_info.st_mode) or directory_info.st_uid != os.geteuid():
+        raise RuntimeError('benchmark result root is unsafe')
+    if IMAGE_ID_FILE.is_symlink() or (IMAGE_ID_FILE.exists() and not IMAGE_ID_FILE.is_file()):
+        raise RuntimeError('sandbox image manifest path is unsafe')
+    manifest = {'image': IMAGE, 'image_id': inspected.stdout.strip(),
+                'base_images': base_ids, 'packages': package_versions}
+    IMAGE_ID_FILE.write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
+    print(f'Wrote verified sandbox image manifest: {IMAGE_ID_FILE}', flush=True)
+
+
+if __name__ == '__main__':
+    main()

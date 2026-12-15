@@ -1,0 +1,212 @@
+diff --git a/benchmark/benchmark.py b/benchmark/benchmark.py
+index cc694a9f..99f302d4 100755
+--- a/benchmark/benchmark.py
++++ b/benchmark/benchmark.py
+@@ -2,7 +2,6 @@
+ import datetime
+ import json
+ import os
+-import random
+ import re
+ import shutil
+ import subprocess
+@@ -22,6 +21,9 @@ import pandas as pd
+ import prompts
+ import typer
+ from dotenv import load_dotenv
++
++import aider_sandbox
++import aider_selection
+ from plots import plot_refactoring
+ from rich.console import Console
+ 
+@@ -254,6 +256,7 @@ def main(
+         return
+ 
+     assert BENCHMARK_DNAME.exists() and BENCHMARK_DNAME.is_dir(), BENCHMARK_DNAME
++    aider_sandbox.ensure_image()
+ 
+     def get_exercise_dirs(base_dir, languages=None):
+         """Get all exercise directories for specified languages (or all if none specified)"""
+@@ -304,7 +307,27 @@ def main(
+ 
+         dirname.rename(dest)
+ 
+-    if not dirname.exists():
++    test_dnames = sorted(str(d.relative_to(original_dname)) for d in exercise_dirs)
++    if keywords:
++        keyword_list = keywords.split(",")
++        test_dnames = [dn for dn in test_dnames if any(keyword in dn for keyword in keyword_list)]
++    selection_options = dict(
++        languages=languages, keywords=keywords, num_tests=num_tests, model=model,
++        edit_format=edit_format, editor_model=editor_model, editor_edit_format=editor_edit_format,
++        tries=tries, num_ctx=num_ctx, read_model_settings=read_model_settings,
++        reasoning_effort=reasoning_effort, thinking_tokens=thinking_tokens,
++        no_unit_tests=no_unit_tests, no_aider=no_aider, replay=replay,
++        exercises_dir=exercises_dir, commit_hash=commit_hash,
++        sandbox_image=aider_sandbox.expected_image_id(),
++    )
++    manifest = aider_selection.make_manifest(original_dname, test_dnames, num_tests, selection_options)
++    if any(not name.startswith("python/exercises/practice/") for name in manifest["cases"]):
++        raise aider_sandbox.SandboxError("only Python exercises have an isolated runtime; use --languages python")
++    new_run = not dirname.exists()
++    if not new_run:
++        aider_selection.validate_existing(dirname, manifest)
++
++    if new_run:
+         print(f"Copying {original_dname} -> {dirname} ...")
+         # Only copy the practice subdirs with exercises
+         os.makedirs(dirname, exist_ok=True)
+@@ -316,9 +339,10 @@ def main(
+                 dest_lang_dir = dirname / lang_dir.name / "exercises" / "practice"
+                 os.makedirs(dest_lang_dir.parent, exist_ok=True)
+                 shutil.copytree(practice_dir, dest_lang_dir)
++        aider_selection.write_manifest(dirname, manifest)
+         print("...done")
+ 
+-    test_dnames = sorted(str(d.relative_to(original_dname)) for d in exercise_dirs)
++    test_dnames = manifest["cases"]
+ 
+     resource_metadata = importlib_resources.files("aider.resources").joinpath("model-metadata.json")
+     model_metadata_files_loaded = models.register_litellm_models([resource_metadata])
+@@ -336,14 +360,6 @@ def main(
+             print(f"Error loading model settings: {e}")
+             return 1
+ 
+-    if keywords:
+-        keywords = keywords.split(",")
+-        test_dnames = [dn for dn in test_dnames for keyword in keywords if keyword in dn]
+-
+-    random.shuffle(test_dnames)
+-    if num_tests > 0:
+-        test_dnames = test_dnames[:num_tests]
+-
+     # Don't give up when benchmarking
+     LONG_TIMEOUT = 24 * 60 * 60
+     sendchat.RETRY_TIMEOUT = LONG_TIMEOUT
+@@ -447,6 +463,9 @@ def show_diffs(dirnames):
+ def load_results(dirname, stats_languages=None):
+     dirname = Path(dirname)
+     all_results = []
++    manifest_path = dirname / aider_selection.NAME
++    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
++    selected = set(manifest["cases"]) if manifest else None
+ 
+     if stats_languages:
+         languages = [lang.strip().lower() for lang in stats_languages.split(",")]
+@@ -456,10 +475,16 @@ def load_results(dirname, stats_languages=None):
+ 
+     for pattern in glob_patterns:
+         for fname in dirname.glob(pattern):
++            if selected is not None and fname.parent.relative_to(dirname).as_posix() not in selected:
++                raise aider_selection.SelectionError("result outside selection manifest")
+             try:
+                 results = json.loads(fname.read_text())
++                if manifest:
++                    aider_selection.validate_result(results, manifest["options"], fname.parent.name)
+                 all_results.append(results)
+             except json.JSONDecodeError:
++                if manifest:
++                    raise aider_selection.SelectionError("malformed result in selected run")
+                 print("json.JSONDecodeError", fname)
+                 continue
+     return all_results
+@@ -469,7 +494,13 @@ def summarize_results(dirname, stats_languages=None):
+     all_results = load_results(dirname, stats_languages)
+ 
+     res = SimpleNamespace()
+-    res.total_tests = len(list(Path(dirname).glob("*/exercises/practice/*")))
++    manifest_path = Path(dirname) / aider_selection.NAME
++    if manifest_path.exists():
++        manifest = json.loads(manifest_path.read_text())
++        languages = {lang.strip().lower() for lang in stats_languages.split(",")} if stats_languages else None
++        res.total_tests = sum(1 for case in manifest["cases"] if not languages or case.split("/")[0].lower() in languages)
++    else:
++        res.total_tests = len(list(Path(dirname).glob("*/exercises/practice/*")))
+ 
+     try:
+         tries = max(len(results.get("tests_outcomes", [])) for results in all_results if results)
+@@ -666,6 +697,8 @@ def get_replayed_content(replay_dname, test_dname):
+ def run_test(original_dname, testdir, *args, **kwargs):
+     try:
+         return run_test_real(original_dname, testdir, *args, **kwargs)
++    except aider_sandbox.SandboxError:
++        raise
+     except Exception:
+         print("=" * 40)
+         print("Test failed")
+@@ -676,6 +709,20 @@ def run_test(original_dname, testdir, *args, **kwargs):
+         results_fname.write_text(json.dumps(dict(exception=traceback.format_exc())))
+ 
+ 
++
++def configure_sandbox_linter(coder, testdir):
++    def isolated_flake8(rel_fname):
++        try:
++            fname = (Path(coder.linter.root) / rel_fname).resolve().relative_to(testdir.resolve())
++        except (ValueError, TypeError) as exc:
++            raise aider_sandbox.SandboxError("lint input is outside the exercise") from exc
++        status, output = aider_sandbox.execute(testdir, [str(fname)], "lint")
++        if status:
++            return coder.linter.errors_to_lint_result(rel_fname, "## Running: isolated flake8\n\n" + output)
++
++    coder.linter.flake8_lint = isolated_flake8
++
++
+ def run_test_real(
+     original_dname,
+     testdir,
+@@ -707,12 +754,16 @@ def run_test_real(
+     if results_fname.exists():
+         try:
+             res = json.loads(results_fname.read_text())
++            try:
++                aider_selection.validate_result(res, {"no_unit_tests": no_unit_tests}, testdir.name)
++            except aider_selection.SelectionError as exc:
++                raise aider_sandbox.SandboxError("existing result is incomplete or invalid; refusing resume") from exc
+             # if res.get("test_timeouts", 0) > 0:
+             #    print(f"{results_fname} test timeouts, redoing...")
+             # else:
+             return res
+-        except JSONDecodeError:
+-            print(f"{results_fname} failed to parse, redoing...")
++        except JSONDecodeError as exc:
++            raise aider_sandbox.SandboxError("existing result is malformed; refusing resume") from exc
+ 
+     # Read solution and test files from config
+     fnames = []
+@@ -834,6 +885,7 @@ def run_test_real(
+     )
+     dump(coder.ignore_mentions)
+ 
++    configure_sandbox_linter(coder, testdir)
+     coder.show_announcements()
+     coder.get_file_mentions = lambda x: set()  # No loading of any other files
+ 
+@@ -1024,19 +1076,13 @@ def run_unit_tests(original_dname, testdir, history_fname, test_files):
+ 
+     print(" ".join(command))
+ 
+-    result = subprocess.run(
+-        command,
+-        stdout=subprocess.PIPE,
+-        stderr=subprocess.STDOUT,
+-        text=True,
+-        timeout=timeout,
+-        cwd=testdir,
+-        encoding="utf-8",
+-        errors="replace",
+-    )
+-
+-    success = result.returncode == 0
+-    res = result.stdout
++    if command != ["pytest"]:
++        raise aider_sandbox.SandboxError("only isolated Python tests are currently supported")
++    config = json.loads((testdir / ".meta/config.json").read_text())
++    solution_files = config.get("files", {}).get("solution", [])
++    files = list(test_files) + [name for name in solution_files if (testdir / name).exists()]
++    status, res = aider_sandbox.execute(testdir, files, "test", timeout=timeout, command_files=test_files)
++    success = status == 0
+     res = cleanup_test_output(res, testdir)
+     dump(res)
+ 

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (return 0 2>/dev/null); then
+  echo 'run this script; do not source it' >&2
+  return 1
+fi
+
+root=/docker/llm-benchmark
+cd "$root"
+
+printf 'Applying the pinned Aider benchmark overlay...\n'
+scripts/apply-aider-patches
+printf 'Building Aider, Harbor runtime, and lmms-eval images serially; no services will be started.\n'
+for service in aider harbor lmms-eval; do
+  printf 'Building Compose service %s...\n' "$service"
+  timeout --signal=TERM --kill-after=30s 60m docker compose --profile tools build --pull --no-cache "$service"
+done
+
+printf 'Pulling Ubuntu 24.04 runtime base for the isolated sandbox...\n'
+timeout --signal=TERM --kill-after=30s 30m docker pull ubuntu:24.04
+printf 'Refreshing the isolated sandbox image...\n'
+"$root/aider/.venv/bin/python" "$root/scripts/build-aider-sandbox"
+
+if docker ps -a --filter 'name=^/llama-cuda$' --format '{{.Names}}' | grep -Fxq llama-cuda; then
+  echo 'Unexpected llama-cuda container exists in CT 153; refusing to continue' >&2
+  exit 1
+fi
+printf 'Tool images built; no Compose service was started.\n'

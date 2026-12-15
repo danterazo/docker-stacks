@@ -1,0 +1,10 @@
+**/.git
+**/.venv
+**/tmp.benchmarks
+**/.env
+**/.secrets
+**/results
+**/runs
+**/__pycache__
+**/*.py[cod]
+aider-patches/

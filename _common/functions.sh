@@ -43,6 +43,17 @@ dpull() {
 		[ -f "$app_dir/compose.yaml" ] || [ -f "$app_dir/compose.yml" ] || continue
 
 		cd "$app_dir" || return 1
+
+		local prebuild_hook="$app_dir/scripts/dpull-build"
+		if [ -e "$prebuild_hook" ] || [ -L "$prebuild_hook" ]; then
+			if [ -L "$prebuild_hook" ] || [ ! -f "$prebuild_hook" ] || [ ! -x "$prebuild_hook" ]; then
+				echo "ERROR: stack build hook is not a regular executable: $prebuild_hook" >&2
+				return 1
+			fi
+			echo "Running stack-local build hook: $prebuild_hook"
+			"$prebuild_hook" || return 1
+		fi
+
 		local -a compose_cmd=(docker compose)
 		if [[ ${HOSTNAME%%.*} == radeon-vm && ${app_dir%/} == "$root_dir/llama-cpp" ]]; then
 			# preserve the VM-specific settings and never start an inactive experiment

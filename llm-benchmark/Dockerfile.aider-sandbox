@@ -1,0 +1,8 @@
+FROM llm-benchmark-harbor:0.28.0 AS python-runtime
+FROM ubuntu:24.04
+COPY --from=python-runtime /usr/local/bin/python3.12 /usr/local/bin/python3.12
+COPY --from=python-runtime /usr/local/lib/libpython3.12.so.1.0 /usr/local/lib/libpython3.12.so.1.0
+COPY --from=python-runtime /usr/local/lib/python3.12 /usr/local/lib/python3.12
+COPY packages/ /sandbox/site-packages/
+ENV LD_LIBRARY_PATH=/usr/local/lib PYTHONDONTWRITEBYTECODE=1
+ENTRYPOINT ["/usr/local/bin/python3.12"]

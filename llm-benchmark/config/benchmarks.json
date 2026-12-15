@@ -12,7 +12,7 @@
     },
     {
       "name": "ovedur",
-      "base_url": "http://100.100.20.10:47832/v1",
+      "base_url": "https://strata.ai.samskeyti.net/v1",
       "auth_env": "STRATA_TOKEN",
       "default_model": "qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated"
     }
