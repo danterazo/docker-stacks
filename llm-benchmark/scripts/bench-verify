@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (return 0 2>/dev/null); then
+  echo 'run this script; do not source it' >&2
+  return 1
+fi
+
+run_id=${1:?usage: bench-verify RUN_ID}
+run_dir=/var/lib/llm-benchmark/results/$run_id
+[[ -d $run_dir ]] || { echo "missing run: $run_dir" >&2; exit 1; }
+python3 - "$run_dir" <<'PY'
+import json, pathlib, sys
+root=pathlib.Path(sys.argv[1])
+failures=[]
+for host_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+    results=list(host_dir.rglob('*results.json'))
+    samples=list(host_dir.rglob('*samples*.jsonl'))
+    if not results:
+        failures.append(f'{host_dir.name}: no aggregate result JSON')
+        continue
+    d=json.loads(results[-1].read_text())
+    model_args=d.get('config',{}).get('model_args','')
+    if 'api_key=' in model_args or 'token=' in model_args:
+        failures.append(f'{host_dir.name}: credential-like data in model_args')
+    sample_count=sum(sum(1 for _ in p.open()) for p in samples)
+    tasks=d.get('results',{})
+    expected={'mme','mmmu_val','docvqa_val'}
+    missing=sorted(expected-set(tasks))
+    if host_dir.joinpath('lmms').exists() and missing:
+        failures.append(f'{host_dir.name}: missing result tasks: {",".join(missing)}')
+    if sample_count == 0:
+        failures.append(f'{host_dir.name}: no persisted samples')
+    output_tokens=0
+    for sample_file in samples:
+        for line in sample_file.open():
+            sample=json.loads(line)
+            output_tokens += sum(int(x.get('output_tokens',0) or 0) for x in sample.get('token_counts',[]))
+    if output_tokens == 0:
+        failures.append(f'{host_dir.name}: no generated output tokens')
+    print(json.dumps({'host':host_dir.name,'tasks':tasks,'samples':sample_count,'output_tokens':output_tokens,'result_file':str(results[-1])},sort_keys=True))
+if failures:
+    print('\n'.join(failures),file=sys.stderr)
+    sys.exit(1)
+PY

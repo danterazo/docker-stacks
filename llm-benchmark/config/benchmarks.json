@@ -1,0 +1,17 @@
+{
+  "endpoints": [
+    {
+      "name": "kex",
+      "base_url": "http://192.168.30.151:8080/v1"
+    },
+    {
+      "name": "cerulean",
+      "base_url": "http://192.168.30.152:8080/v1"
+    },
+    {
+      "name": "ovedur",
+      "base_url": "http://100.100.20.10:47832/v1",
+      "auth_env": "STRATA_TOKEN"
+    }
+  ]
+}

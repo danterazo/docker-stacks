@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (return 0 2>/dev/null); then
+  echo 'run this script; do not source it' >&2
+  return 1
+fi
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+manifest=${1:-"$root/config/benchmarks.json"}
+mode=${2:-vision}
+command -v curl >/dev/null
+command -v python3 >/dev/null
+python3 - "$manifest" "$mode" <<'PY'
+import json, pathlib, subprocess, sys
+manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
+mode = sys.argv[2]
+failures = []
+for host in manifest['endpoints']:
+    name = host['name']
+    base = host['base_url'].rstrip('/')
+    cmd = ['curl', '-sS', '--max-time', '15']
+    if host.get('auth_env'):
+        import os
+        value = os.environ.get(host['auth_env'], '')
+        if not value:
+            failures.append(f'{name}: missing {host["auth_env"]}')
+            continue
+        cmd += ['-H', f'Authorization: Bearer {value}']
+    cmd += [base + '/models']
+    probe = subprocess.run(cmd, text=True, capture_output=True)
+    if probe.returncode:
+        failures.append(f'{name}: /models failed: {probe.stderr.strip()}')
+        continue
+    try:
+        data = json.loads(probe.stdout).get('data', [])
+    except Exception as exc:
+        failures.append(f'{name}: invalid /models JSON: {exc}')
+        continue
+    loaded = [m for m in data if m.get('status', {}).get('value') == 'loaded']
+    candidates = loaded or data
+    if not candidates:
+        failures.append(f'{name}: no models advertised')
+        continue
+    if mode == 'vision':
+        candidates = [m for m in candidates if 'image' in m.get('architecture', {}).get('input_modalities', [])]
+        if not candidates:
+            failures.append(f'{name}: no loaded vision model (image input modality missing)')
+            continue
+    print(json.dumps({'name': name, 'base_url': base, 'model': candidates[0]['id'], 'vision': 'image' in candidates[0].get('architecture', {}).get('input_modalities', [])}))
+if failures:
+    print('\n'.join(failures), file=sys.stderr)
+    sys.exit(1)
+PY

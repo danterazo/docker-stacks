@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (return 0 2>/dev/null); then
+  echo 'run this script; do not source it' >&2
+  return 1
+fi
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+run_id=${1:?usage: bench-run-vision RUN_ID [LIMIT]}
+limit=${2:-8}
+run_dir=/var/lib/llm-benchmark/results/$run_id
+manifest=$root/config/benchmarks.json
+
+mkdir -p "$run_dir"
+mapfile -t endpoints < <("$root/scripts/bench-preflight" "$manifest" vision)
+if (( ${#endpoints[@]} == 0 )); then
+  echo 'no benchmarkable vision endpoints' >&2
+  exit 1
+fi
+
+pids=()
+for endpoint in "${endpoints[@]}"; do
+  name=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["name"])' "$endpoint")
+  model=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["model"])' "$endpoint")
+  base_url=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["base_url"])' "$endpoint")
+  auth_env=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get("auth_env", ""))' "$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); print(json.dumps(next(x for x in p["endpoints"] if x["name"]==sys.argv[2])))' "$manifest" "$name")")
+  endpoint_dir="$run_dir/$name"
+  mkdir -p "$endpoint_dir"
+  (
+    if [[ -n $auth_env && -n ${!auth_env:-} ]]; then
+      export OPENAI_API_KEY=${!auth_env}
+    fi
+    "$root/scripts/run" lmms-eval eval \
+      --model openai \
+      --model_args "model=$model,base_url=$base_url,timeout=900,strict_generation=true,max_retries=1,retry_backoff_s=1,num_concurrent=1" \
+      --tasks mme,mmmu_val,docvqa_val \
+      --limit "$limit" \
+      --batch_size 1 \
+      --log_samples \
+      --output_path "/results/$run_id/$name/lmms" \
+      2>&1 | sed -E 's/hf_[A-Za-z0-9]+/<redacted-hf>/g; s/sk-strata-[A-Za-z0-9]+/<redacted-strata>/g' \
+      | tee "$endpoint_dir/worker.log"
+  ) &
+  pids+=("$!:$name")
+done
+
+status=0
+for item in "${pids[@]}"; do
+  pid=${item%%:*}
+  name=${item#*:}
+  if wait "$pid"; then
+    echo "$name completed" | tee -a "$run_dir/status.log"
+  else
+    rc=$?
+    echo "$name failed rc=$rc" | tee -a "$run_dir/status.log"
+    status=1
+  fi
+done
+exit "$status"

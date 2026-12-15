@@ -36,3 +36,26 @@ Each command is a one-shot profile service. Results bind-mount only `/var/lib/ll
 ## Runtime Credentials
 
 Pass Hugging Face and OpenAI-compatible endpoint credentials through `HF_TOKEN` and `OPENAI_API_KEY`. Do not write token values into Compose files, lockfiles, command-line model arguments, logs, or Git.
+
+## Coordinator Workflow
+
+The coordinator discovers live `/v1/models` state before launching work. A
+vision endpoint is eligible only when a loaded model advertises `image` input.
+
+```bash
+cd /docker/llm-benchmark
+export STRATA_TOKEN="$(ssh dante@ovedur-wsl2 cat /home/dante/.creds/strata)"
+export HF_TOKEN="$(ssh kex cat /root/.cache/huggingface/token)"
+scripts/bench-preflight config/benchmarks.json vision
+scripts/bench-run-vision runs-$(date +%Y%m%d)-NAME 8
+scripts/bench-verify runs-$(date +%Y%m%d)-NAME
+```
+
+`bench-run-vision` starts one serialized worker per compatible endpoint. It is
+safe to monitor those endpoint workers concurrently, but never start two model
+requests against one endpoint. A worker is progressing only when model-request
+token counters or persisted sample/result files advance. Container/process
+existence is setup evidence, not benchmark progress.
+
+Keep credentials in process environment only. Do not place token values in
+model arguments, Compose, logs, scripts, or result JSON. The scripts redact token-shaped text from worker logs.
