@@ -27,4 +27,5 @@ networks:
     name: docker-mcp-net
 
 x-metadata:
+  url: https://discord.mcp.samskeyti.net/
   lxc: 126

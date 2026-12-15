@@ -42,4 +42,5 @@ networks:
     name: llama-cuda-net
 
 x-metadata:
+  url: https://cuda.ai.samskeyti.net/
   lxc: 151

@@ -1,6 +1,3 @@
-x-metadata:
-  lxc: 153
-
 x-common: &common
   profiles: [tools]
   read_only: true
@@ -59,3 +56,7 @@ services:
 
 volumes:
   lmms-cache:
+
+x-metadata:
+  url: https://github.com/danterazo/docker-stacks/tree/main/llm-benchmark/
+  lxc: 153

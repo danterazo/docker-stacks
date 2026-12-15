@@ -40,4 +40,5 @@ networks:
     name: llama-openvino-net
 
 x-metadata:
+  url: https://openvino.ai.samskeyti.net/
   lxc: 152
