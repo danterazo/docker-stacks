@@ -28,7 +28,7 @@ expected_samples = int(sys.argv[2])
 suites = {
     'mme': ('mme', 'samples_mme.jsonl'),
     'mmmu_val': ('mmmu_val', 'samples_mmmu_val.jsonl'),
-    'docvqa_val': ('docvqa_val', 'samples_docvqa_public_val.jsonl'),
+    'docvqa_val': ('docvqa_val', 'samples_docvqa*.jsonl'),
 }
 failures = []
 verified = 0
