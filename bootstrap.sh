@@ -117,6 +117,7 @@ declare -A HOST_APPS=(
 	["radeon-vm"]='llama-cpp'
 	["paperless-ngx"]='paperless-ngx'
 	["vllm"]='vllm-rocm'
+	["llm-benchmark"]='llm-benchmark'
 )
 
 : 'SYSTEM CONFIG'
@@ -337,6 +338,9 @@ case "${HOST_NAME}" in
 	radeon-vm|vllm|llama-cpp) ;;
 	*) unique_sparse_paths+=('!/_common/radeon/') ;;
 esac
+if [ "${HOST_NAME}" = "llm-benchmark" ]; then
+	unique_sparse_paths+=('!/llama-cuda/')
+fi
 dante_git -C "${HOME_DIR}" sparse-checkout set --no-cone "${unique_sparse_paths[@]}" || exit 1
 
 # move to app dir if the host contains only a single stack
