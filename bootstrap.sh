@@ -309,22 +309,8 @@ sparse_paths=('/_common/' '/bootstrap.sh' '/.gitignore')
 for app in "${host_apps[@]}"; do
 	sparse_paths+=("/${app}/")
 done
-if [ "${REPO_CREATED}" = "0" ] && [ "$(dante_git -C "${HOME_DIR}" config --get core.sparseCheckout)" = "true" ]; then
-	if [ "$(dante_git -C "${HOME_DIR}" config --get core.sparseCheckoutCone)" = "true" ]; then
-		existing_paths="$(dante_git -C "${HOME_DIR}" sparse-checkout list)" || exit 1
-		while IFS= read -r existing_path; do
-			[ -n "${existing_path}" ] || continue
-			[ "${existing_path}" = "+common" ] && existing_path="_common"
-			[ "${existing_path}" = ".common" ] && existing_path="_common"
-			sparse_paths+=("/${existing_path}/")
-		done <<<"${existing_paths}"
-	else
-		existing_patterns="$(dante_git -C "${HOME_DIR}" rev-parse --git-path info/sparse-checkout)" || exit 1
-		while IFS= read -r existing_pattern || [ -n "${existing_pattern}" ]; do
-			existing_pattern="${existing_pattern//.common/_common}"
-			sparse_paths+=("${existing_pattern//+common/_common}")
-		done <"${existing_patterns}"
-	fi
+if [ "${HOST_NAME}" = "plex-video" ]; then
+	sparse_paths+=('/.github/skills/plex-nfo/')
 fi
 declare -A seen_sparse_paths=()
 unique_sparse_paths=()
@@ -338,9 +324,6 @@ case "${HOST_NAME}" in
 	radeon-vm|vllm|llama-cpp) ;;
 	*) unique_sparse_paths+=('!/_common/radeon/') ;;
 esac
-if [ "${HOST_NAME}" = "llm-benchmark" ]; then
-	unique_sparse_paths+=('!/llama-cuda/')
-fi
 dante_git -C "${HOME_DIR}" sparse-checkout set --no-cone "${unique_sparse_paths[@]}" || exit 1
 
 # move to app dir if the host contains only a single stack
