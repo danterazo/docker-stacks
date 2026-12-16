@@ -21,7 +21,7 @@ services:
       - ${LLAMA_PORT}:8080/tcp
     devices:
       - /dev/dri/renderD128:/dev/dri/renderD128
-      - /dev/dri/card0:/dev/dri/card0
+      - /dev/dri/card1:/dev/dri/card1
     volumes:
       - /tank/models/language/:/models/:ro
       - /configs/ai/:/configs/ai/:rw
