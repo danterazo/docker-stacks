@@ -21,6 +21,17 @@ services:
     volumes:
       - ./data/matter/:/data/:rw
 
+  mqtt:
+    image: eclipse-mosquitto:2.1.4-alpine
+    container_name: mqtt
+    user: "1000:1000"
+    restart: unless-stopped
+    ports:
+      - 192.168.30.124:8883:8883/tcp
+    volumes:
+      - ./data/homeassistant/mqtt-tls/broker/:/mosquitto/config/:ro
+      - ./data/mqtt/:/mosquitto/data/:rw
+
 x-metadata:
   url: https://home.samskeyti.net/
   lxc: 124

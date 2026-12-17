@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the JetKVM MQTT certificate daily
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=30min
+Persistent=true
+Unit=jetkvm-mqtt-certificate.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,27 @@
+# HA may read discovery & status, but may publish only its birth message.
+user ha-status
+topic read homeassistant/#
+topic read jetkvm/#
+topic write homeassistant/status
+
+# each device may publish only its own telemetry & non-control discovery.
+user jetkvm-kex
+topic read homeassistant/status
+topic write jetkvm/c63f801a6110924a/status
+topic write jetkvm/c63f801a6110924a/+/state
+topic write homeassistant/binary_sensor/jetkvm_c63f801a6110924a/+/config
+topic write homeassistant/sensor/jetkvm_c63f801a6110924a/+/config
+
+user jetkvm-cerulean
+topic read homeassistant/status
+topic write jetkvm/6782b31c1c0846d9/status
+topic write jetkvm/6782b31c1c0846d9/+/state
+topic write homeassistant/binary_sensor/jetkvm_6782b31c1c0846d9/+/config
+topic write homeassistant/sensor/jetkvm_6782b31c1c0846d9/+/config
+
+user jetkvm-ovedur
+topic read homeassistant/status
+topic write jetkvm/22ac3bea8e3f8d5d/status
+topic write jetkvm/22ac3bea8e3f8d5d/+/state
+topic write homeassistant/binary_sensor/jetkvm_22ac3bea8e3f8d5d/+/config
+topic write homeassistant/sensor/jetkvm_22ac3bea8e3f8d5d/+/config

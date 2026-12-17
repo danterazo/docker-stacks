@@ -1,0 +1,10 @@
+[Unit]
+Description=Renew the direct JetKVM MQTT TLS certificate
+After=pve-guests.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/jetkvm-mqtt/renew.py
+TimeoutStartSec=10min
+UMask=0077
