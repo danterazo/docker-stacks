@@ -66,27 +66,26 @@ Homelab dashboard uses real MQTT entities in Hardware Health at
 view, not a separate KVM dashboard or view. Its YAML and the HA MQTT credential
 remain only in the ignored runtime tree.
 
-Broker-certificate renewal is separate from the Caddy proxy deployment.
-The `jetkvm-mqtt-certificate.service` and timer sources are in `mqtt/`.
-Their root-run deployment and use of the existing Cloudflare credential
-require separate approval: do not install, enable, trigger, or change them
-merely because MQTT proxy changes were approved. The existing timer's state
-must be reported separately and must not be interpreted as approval.
+The root-run `jetkvm-mqtt-certificate.timer`, corresponding service, and
+installed `/usr/local/lib/jetkvm-mqtt/` helpers were removed from Cerulean
+on 2026-12-16 at the user's request. **There is currently no automated renewal
+for the broker certificate.** The current public certificate expires on
+March 16, 2027 at 7:12pm CDT; a safe replacement or explicitly approved renewal
+workflow must be completed before then.
 
-The renewal implementation uses root-owned installed copies of
-`certificate.py`, `dns.py`, and `renew.py` in `/usr/local/lib/jetkvm-mqtt/`
-on Cerulean; a privileged host service must never execute a guest's writable
-checkout directly. Do not copy the Cloudflare credential out of its guest.
+Caddy continues managing its own frontend wildcard certificates, but it does
+not currently manage or renew the separate broker certificate. Preserve
+`data/homeassistant/mqtt-tls/broker/fullchain.pem` and `server.key` until a
+verified replacement is active: Caddy 203/204 still require verified TLS
+across the network to Mosquitto on HA 124. These are broker leaf-certificate
+files, not system CA trust. Do not copy private keys or the Cloudflare
+credential between guests, weaken TLS, or introduce shared certificate
+storage without separate approval.
 
-Renewal begins below 30 days remaining. It uses the ACME libraries already
-installed in Home Assistant, operating as `dante:dante`, and obtains a
-separate Let's Encrypt certificate for the broker. DNS-01 changes run through
-Cerulean's existing `pct exec 203` path, keeping the existing Cloudflare token
-inside that guest. It creates and then removes only the broker's challenge
-TXT record. Neither the existing Caddy certificate/key nor Caddy's service or
-configuration is changed. Successful renewal atomically replaces the public
-chain and sends SIGHUP only to `mqtt`. HA is not restarted. Both LXCs 124 and
-203 must be running for issuance/renewal.
+The historical service, timer, and issuance/renewal source files remain in
+`mqtt/` as undeployed reference material. Their presence does not install or
+schedule a job and does not authorize credential use; do not reinstall or run
+them as part of routine Caddy or MQTT deployment.
 
 JetKVM 0.5.12 uses a bundled public-CA pool for MQTT and has no custom-CA input.
 Its MQTT Video Signal reports the hardware capture state, not the combined
