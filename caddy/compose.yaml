@@ -10,6 +10,7 @@ services:
       - 443:443/tcp # HTTPS
       - 443:443/udp # HTTP/3
       - 8080:8080/tcp
+      - 8883:8883/tcp # MQTT over TLS
     env_file:
       - .env
       - .secrets

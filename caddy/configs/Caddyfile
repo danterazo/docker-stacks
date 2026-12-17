@@ -3,6 +3,11 @@
 	email admin.s91sr@samskeyti.net
 	acme_ca https://acme.zerossl.com/v2/DV90
 
+	# raw TCP services share the certificate cache with HTTPS
+	layer4 {
+		import layer4/*.conf
+	}
+
 	# preserve client addresses forwarded by Tailscale Services
 	servers {
 		listener_wrappers {
