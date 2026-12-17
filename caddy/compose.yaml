@@ -14,12 +14,27 @@ services:
     env_file:
       - .env
       - .secrets
+      - path: .env.mqtt.local
+        required: false
     networks:
       - caddy-net
     restart: always
     volumes:
       - ./data/:/data/caddy/:rw
       - ./configs/:/etc/caddy/:rw
+
+  mqtt:
+    image: eclipse-mosquitto:2.1.4-alpine
+    container_name: mqtt
+    user: "1000:1000"
+    profiles: [mqtt-broker]
+    restart: unless-stopped
+    network_mode: none
+    volumes:
+      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./data/mqtt/config/:/mosquitto/auth/:ro
+      - ./data/mqtt/data/:/mosquitto/data/:rw
+      - ./data/mqtt/socket/:/run/mqtt/:rw
 
   tailscale:
     image: tailscale/tailscale:latest
