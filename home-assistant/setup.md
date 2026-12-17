@@ -30,11 +30,25 @@ docker inspect --format '{{.State.Health.Status}}' matter-server
 
 ## JetKVM MQTT
 
-The `mqtt` service runs Mosquitto with authenticated TLS only at
-`mqtt.samskeyti.net:8883`, directly on `192.168.30.124`. There is no MQTT
-Caddy route or plaintext listener. An exact AdGuard Home rewrite overrides
-the general proxy wildcard; keep that rewrite synchronized to the DNS replicas.
-A raw private IP is not a valid replacement for the certificate hostname.
+The `mqtt` service runs Mosquitto with authenticated TLS only on
+`192.168.30.124:8883`. Clients use `mqtt.samskeyti.net:8883` through Caddy's
+LAN Virtual IP, `192.168.40.203`. The exact AdGuard Home rewrite must agree
+on every serving DNS replica. There is no plaintext listener.
+
+Caddy's custom image includes `github.com/mholt/caddy-l4`. Its definition in
+`caddy/configs/layer4/mqtt.conf` terminates TLS with the existing wildcard
+certificate, then connects directly to `192.168.30.124:8883` using verified
+TLS with server name `mqtt.samskeyti.net`. Never resolve the client-facing
+hostname for this upstream, skip certificate validation, or copy Caddy's
+private key to the broker. The broker still needs its own valid certificate.
+
+The PVE firewall files for Caddy 203 and 204 allow TCP `8883` from the three
+reserved JetKVM addresses (`192.168.50.42`, `192.168.50.43`, `192.168.50.10`)
+and Home Assistant (`192.168.30.124`). A saved firewall file does not establish
+that its rules are enforced: check the guest's `net0` firewall flag and active
+PVE chains before claiming source restrictions. Enabling or disabling an
+interface firewall is a separate network change, not part of adding a rule.
+No router/WAN forwarding or Tailscale service publication is required.
 
 The ignored `data/homeassistant/mqtt-tls/broker/` directory contains the
 active broker configuration, certificate, key, password hashes, and ACL.
@@ -52,12 +66,17 @@ Homelab dashboard uses real MQTT entities in Hardware Health at
 view, not a separate KVM dashboard or view. Its YAML and the HA MQTT credential
 remain only in the ignored runtime tree.
 
-The certificate has an automated daily expiry check on Cerulean:
-`jetkvm-mqtt-certificate.timer` invokes the root-owned installed copies of
-`certificate.py`, `dns.py`, and `renew.py` in `/usr/local/lib/jetkvm-mqtt/`.
-The corresponding service and timer sources are in `mqtt/`. Deploy reviewed
-source changes to those root-owned copies as well; do not make a privileged
-host service execute a guest's writable checkout directly.
+Broker-certificate renewal is separate from the Caddy proxy deployment.
+The `jetkvm-mqtt-certificate.service` and timer sources are in `mqtt/`.
+Their root-run deployment and use of the existing Cloudflare credential
+require separate approval: do not install, enable, trigger, or change them
+merely because MQTT proxy changes were approved. The existing timer's state
+must be reported separately and must not be interpreted as approval.
+
+The renewal implementation uses root-owned installed copies of
+`certificate.py`, `dns.py`, and `renew.py` in `/usr/local/lib/jetkvm-mqtt/`
+on Cerulean; a privileged host service must never execute a guest's writable
+checkout directly. Do not copy the Cloudflare credential out of its guest.
 
 Renewal begins below 30 days remaining. It uses the ACME libraries already
 installed in Home Assistant, operating as `dante:dante`, and obtains a
