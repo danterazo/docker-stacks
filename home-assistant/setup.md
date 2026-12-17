@@ -47,8 +47,10 @@ Compose alone must not invent replacement credentials.
 Home Assistant can read those topics and publish its own availability, but
 cannot publish device commands. Keep JetKVM MQTT actions and keyboard macros
 disabled, TLS enabled, and insecure certificate validation disabled. The live
-Homelab dashboard uses real MQTT entities under `/homelab-overview/jetkvm`;
-its YAML and the HA MQTT credential remain only in the ignored runtime tree.
+Homelab dashboard uses real MQTT entities in Hardware Health at
+`/homelab-overview/hardware`; keep the three status-only cards in that existing
+view, not a separate KVM dashboard or view. Its YAML and the HA MQTT credential
+remain only in the ignored runtime tree.
 
 The certificate has an automated daily expiry check on Cerulean:
 `jetkvm-mqtt-certificate.timer` invokes the root-owned installed copies of
