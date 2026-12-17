@@ -60,9 +60,12 @@ The PVE firewall files for Caddy 203 and 204 allow TCP `8883` from the three
 reserved JetKVM addresses (`192.168.50.42`, `192.168.50.43`, `192.168.50.10`)
 and Home Assistant (`192.168.30.124`). A saved firewall file does not establish
 that its rules are enforced: check the guest's `net0` firewall flag and active
-PVE chains before claiming source restrictions. Enabling or disabling an
-interface firewall is a separate network change, not part of adding a rule.
-No router/WAN forwarding or Tailscale service publication is required.
+PVE chains before claiming source restrictions. Before enabling 203's interface
+firewall, separately review and allow verified relay sources, including 204;
+the four client-only rules do not allow replica-to-replica MQTT. Recheck 205
+when its node returns. Enabling or disabling an interface firewall is a
+separate network change. No router/WAN forwarding or Tailscale service
+publication is required.
 
 The active broker's ignored runtime paths in 203 are
 `/docker/caddy/data/mqtt/config/` for password hashes and ACL,
