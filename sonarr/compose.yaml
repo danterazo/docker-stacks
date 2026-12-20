@@ -1,0 +1,27 @@
+services:
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      PUID: 1000
+      PGID: 1000
+    env_file: .env
+    volumes:
+      - ./data/:/config/:rw
+      - /mnt/downloads/:/downloads/:ro
+      - /media/videos/anime/:/media/videos/anime/:rw
+    ports:
+      - 192.168.30.128:8989:8989/tcp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS http://localhost:8989/ping > /dev/null || exit 1']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+x-metadata:
+  url: http://192.168.30.128:8989/
+  lxc: 128

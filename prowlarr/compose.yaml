@@ -1,0 +1,57 @@
+services:
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      PUID: 1000
+      PGID: 1000
+    env_file: .env
+    volumes:
+      - ./data/:/config/:rw
+    network_mode: service:gluetun
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS http://localhost:9696/ping > /dev/null || exit 1']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      - 192.168.30.127:9696:9696/tcp
+    env_file: .env
+    volumes:
+      - ./gluetun/:/gluetun/:rw
+    networks:
+      - gluetun-net
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, /gluetun-entrypoint, healthcheck]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 2m
+
+networks:
+  gluetun-net:
+    name: gluetun-net
+    enable_ipv6: false
+
+x-metadata:
+  url: http://192.168.30.127:9696/
+  lxc: 127
