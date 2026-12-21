@@ -14,7 +14,7 @@ services:
       - --port
       - "8080"
       - --models-preset
-      - /config/models.ini
+      - /config/active-models.ini
       - --models-max
       - "1"
       - --models-memory-margin
