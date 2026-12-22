@@ -103,23 +103,11 @@ dpull() {
 		[ -n "$active_services" ] || continue
 		if [ "$runtime" = docker ]; then
 			"${compose_cmd[@]}" pull --ignore-buildable || return 1
-		elif ((EUID == 0)); then
-			"${compose_cmd[@]}" pull || return 1
-			"${compose_cmd[@]}" build --pull --no-cache || return 1
-			"${compose_cmd[@]}" up --build -d --remove-orphans || return 1
-		elif command -v podman-dpull >/dev/null 2>&1; then
-			local stack_name=${app_dir%/}
-			stack_name=${stack_name##*/}
-			sudo -n /usr/local/bin/podman-dpull "$stack_name" || return 1
-			continue
 		else
-			echo 'Rootful Podman helper is not installed; run bootstrap on this guest.' >&2
-			return 1
+			"${compose_cmd[@]}" pull || return 1
 		fi
-		if [ "$runtime" = docker ]; then
-			"${compose_cmd[@]}" build --pull --no-cache || return 1
-			"${compose_cmd[@]}" up --build -d --remove-orphans || return 1
-		fi
+		"${compose_cmd[@]}" build --pull --no-cache || return 1
+		"${compose_cmd[@]}" up --build -d --remove-orphans || return 1
 	done
 }
 

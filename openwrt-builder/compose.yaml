@@ -33,7 +33,7 @@ services:
     volumes:
       - ./asu.toml:/app/asu.toml:ro
       - ./public:/public:rw
-      - /run/podman/podman.sock:/var/podman.sock:rw
+      - /run/user/1000/podman/podman.sock:/var/podman.sock:rw
     depends_on:
       - redis
 
