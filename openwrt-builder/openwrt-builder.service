@@ -1,0 +1,17 @@
+[Unit]
+Description=OpenWrt Attended Sysupgrade Server stack
+Wants=network-online.target podman.socket
+After=network-online.target podman.socket
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/docker/openwrt-builder
+ExecStartPre=/bin/sh -c '/usr/bin/podman network exists asu-build || /usr/bin/podman network create asu-build'
+ExecStartPre=/usr/bin/podman-compose pull
+ExecStart=/usr/bin/podman-compose up -d
+ExecStop=/usr/bin/podman-compose down
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target
