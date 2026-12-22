@@ -1,0 +1,52 @@
+services:
+  server:
+    image: docker.io/openwrt/asu@sha256:cc165c0bfc16a5b5a8b12c06a5e772004b25e7bfd9fecf380d97205b937068bd
+    restart: unless-stopped
+    command:
+      - uv
+      - run
+      - uvicorn
+      - --host
+      - 0.0.0.0
+      - asu.main:app
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./asu.toml:/app/asu.toml:ro
+      - ./public/store:/public/store:ro
+    ports:
+      - 192.168.30.101:8000:8000/tcp
+    depends_on:
+      - redis
+
+  worker:
+    image: docker.io/openwrt/asu@sha256:cc165c0bfc16a5b5a8b12c06a5e772004b25e7bfd9fecf380d97205b937068bd
+    restart: unless-stopped
+    command:
+      - uv
+      - run
+      - rqworker
+      - --logging_level
+      - INFO
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./asu.toml:/app/asu.toml:ro
+      - ./public:/public:rw
+      - /run/podman/podman.sock:/var/podman.sock:rw
+    depends_on:
+      - redis
+
+  redis:
+    image: docker.io/redis/redis-stack-server@sha256:39adcbb083b240642cd5738a75c4959c0393ef2a40fa545f2e1c7b55798eeda4
+    restart: unless-stopped
+    volumes:
+      - ./redis-data:/data/:rw
+
+networks:
+  asu-build:
+    external: true
+
+x-metadata:
+  url: https://openwrt.build.samskeyti.net/
+  lxc: 101

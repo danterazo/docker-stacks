@@ -57,6 +57,9 @@ immich/redis-data/
 
 # ignore state (semi-ephemeral) files
 adguardhome/state/
+openwrt-builder/public/
+openwrt-builder/redis-data/
+openwrt-builder/cache-data/
 uptime-kuma/best-difficulty-data/
 
 # ignore caches

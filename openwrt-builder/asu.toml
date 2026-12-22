@@ -1,0 +1,14 @@
+# OpenWrt ASU service configuration
+upstream_url = "https://downloads.openwrt.org"
+allow_defaults = false
+log_level = "INFO"
+
+# the worker starts disposable ImageBuilder containers through Podman's API socket
+base_container = "ghcr.io/openwrt/imagebuilder"
+
+build_ttl = "7d"
+build_ttl_unversioned = "24h"
+build_defaults_ttl = "30m"
+build_failure_ttl = "1h"
+max_pending_jobs = 20
+job_timeout = "15m"

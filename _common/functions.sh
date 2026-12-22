@@ -6,13 +6,33 @@
 # source common aliases
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/utility-aliases.sh" || return 1
 
-# pull Git and Docker registry images, then rebuild and recreate stacks
+# select the available Compose implementation
+compose_command() {
+	if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+		printf '%s\n' docker
+	elif command -v podman-compose >/dev/null 2>&1; then
+		printf '%s\n' podman
+	else
+		echo 'ERROR: Docker Compose or podman-compose is required.' >&2
+		return 1
+	fi
+}
+
+# pull Git and container registry images, then rebuild and recreate stacks
 dpull() {
 	# local variables
 	local root_dir="/docker"
 	local branch
 	local app_dir
 	local active_services
+	local runtime
+	local -a compose_base
+	runtime=$(compose_command) || return 1
+	if [ "$runtime" = docker ]; then
+		compose_base=(docker compose)
+	else
+		compose_base=(podman-compose)
+	fi
 
 	# check Git init status
 	if [ ! -d "$root_dir/.git" ]; then
@@ -61,7 +81,7 @@ dpull() {
 			"$prebuild_hook" || return 1
 		fi
 
-		local -a compose_cmd=(docker compose)
+		local -a compose_cmd=("${compose_base[@]}")
 		if [[ ${HOSTNAME%%.*} == radeon-vm && ${app_dir%/} == "$root_dir/llama-cpp" ]]; then
 			# preserve the VM-specific settings and never start an inactive experiment
 			local project=${app_dir%/}
@@ -72,18 +92,34 @@ dpull() {
 					*) continue ;;
 				esac
 			else
-				active_services=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.ID}}') || return 1
+				active_services=$(${runtime} ps --filter "label=com.docker.compose.project=$project" --format '{{.ID}}') || return 1
 			fi
 			[ -n "$active_services" ] || continue
 			[ -f .env.vm.local ] && [ -f compose.vm.yaml ] || { echo "ERROR: VM Compose settings missing in $app_dir" >&2; return 1; }
-			compose_cmd=(docker compose --env-file .env.vm.local -f compose.vm.yaml)
+			compose_cmd=("${compose_base[@]}" --env-file .env.vm.local -f compose.vm.yaml)
 		else
 			active_services=$("${compose_cmd[@]}" config --services) || return 1
 		fi
 		[ -n "$active_services" ] || continue
-		"${compose_cmd[@]}" pull --ignore-buildable || return 1
-		"${compose_cmd[@]}" build --pull --no-cache || return 1
-		"${compose_cmd[@]}" up --build -d --remove-orphans || return 1
+		if [ "$runtime" = docker ]; then
+			"${compose_cmd[@]}" pull --ignore-buildable || return 1
+		elif ((EUID == 0)); then
+			"${compose_cmd[@]}" pull || return 1
+			"${compose_cmd[@]}" build --pull --no-cache || return 1
+			"${compose_cmd[@]}" up --build -d --remove-orphans || return 1
+		elif command -v podman-dpull >/dev/null 2>&1; then
+			local stack_name=${app_dir%/}
+			stack_name=${stack_name##*/}
+			sudo -n /usr/local/bin/podman-dpull "$stack_name" || return 1
+			continue
+		else
+			echo 'Rootful Podman helper is not installed; run bootstrap on this guest.' >&2
+			return 1
+		fi
+		if [ "$runtime" = docker ]; then
+			"${compose_cmd[@]}" build --pull --no-cache || return 1
+			"${compose_cmd[@]}" up --build -d --remove-orphans || return 1
+		fi
 	done
 }
 
