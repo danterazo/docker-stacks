@@ -8,13 +8,60 @@ source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/utility-aliases.sh" || r
 
 # select the available Compose implementation
 compose_command() {
-	if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-		printf '%s\n' docker
-	elif command -v podman-compose >/dev/null 2>&1; then
+	local docker_cli=false docker_ready=false docker_ids='' podman_rootless=''
+	local podman_ids=''
+	local -a podman_command=(podman)
+	command -v docker >/dev/null 2>&1 && docker_cli=true
+	if command -v podman >/dev/null 2>&1 && command -v podman-compose >/dev/null 2>&1; then
+		podman_rootless=$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null || true)
+		if [[ -z $podman_rootless ]] && ((EUID != 0)) && command -v sudo >/dev/null 2>&1; then
+			podman_rootless=$(sudo -n podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null || true)
+			[[ $podman_rootless != false ]] || podman_command=(sudo -n podman)
+		fi
+	fi
+	if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && docker info --format '{{.ServerVersion}}' >/dev/null 2>&1; then
+		docker_ready=true
+		docker_ids=$(docker ps -aq --filter label=com.docker.compose.project | sort) || return 1
+	fi
+	if [[ $docker_ready == true ]]; then
+		if [[ $podman_rootless == true || $podman_rootless == false ]]; then
+			podman_ids=$("${podman_command[@]}" ps -aq --filter label=io.podman.compose.project | sort) || return 1
+			if [[ -n $podman_ids && -n $docker_ids && $docker_ids != "$podman_ids" ]]; then
+				echo 'ERROR: Docker and Podman have separate active Compose stacks.' >&2
+				return 1
+			elif [[ -n $podman_ids ]]; then
+				printf '%s\n' podman
+			else
+				printf '%s\n' docker
+			fi
+		else
+			printf '%s\n' docker
+		fi
+	elif [[ $podman_rootless == true ]]; then
 		printf '%s\n' podman
+	elif [[ $podman_rootless == false ]]; then
+		podman_ids=$("${podman_command[@]}" ps -aq --filter label=io.podman.compose.project | sort) || return 1
+		if [[ $docker_cli == false || -n $podman_ids ]]; then
+			if ((EUID == 0)); then
+				printf '%s\n' podman
+			else
+				printf '%s\n' podman-rootful
+			fi
+		else
+			echo 'ERROR: Docker is unreachable and no rootful Podman Compose stack identifies the runtime.' >&2
+			return 1
+		fi
 	else
-		echo 'ERROR: Docker Compose or podman-compose is required.' >&2
+		echo 'ERROR: a reachable Docker or Podman Compose runtime is required.' >&2
 		return 1
+	fi
+}
+
+git_command() {
+	if [[ $runtime == podman || $runtime == podman-rootful ]] && [[ $EUID == 0 ]] && id dante >/dev/null 2>&1; then
+		runuser -u dante -- env HOME=/home/dante git "$@"
+	else
+		git "$@"
 	fi
 }
 
@@ -30,6 +77,8 @@ dpull() {
 	runtime=$(compose_command) || return 1
 	if [ "$runtime" = docker ]; then
 		compose_base=(docker compose)
+	elif [ "$runtime" = podman-rootful ]; then
+		compose_base=(sudo -n podman-compose)
 	else
 		compose_base=(podman-compose)
 	fi
@@ -48,23 +97,25 @@ dpull() {
 	unset GIT_DIR GIT_WORK_TREE GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM
 
 	# ensure /docker is trusted by git regardless of ownership context
-	git config --global --replace-all safe.directory /docker || true
+	if [[ $runtime == docker ]]; then
+		git config --global --replace-all safe.directory /docker || true
+	fi
 
 	# pull latest changes from Git
 	cd "$root_dir" || return 1
-	branch=$(git branch --show-current) || return 1
+	branch=$(git_command -C "$root_dir" branch --show-current) || return 1
 	if [ "$branch" != "main" ]; then
-		echo "ERROR: Docker updates require the main branch."
+		echo "ERROR: container updates require the main branch."
 		return 1
 	fi
-	git fetch origin main || return 1
-	if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
-		echo "ERROR: Local Docker repository is ahead of or diverged from origin/main."
+	git_command -C "$root_dir" fetch origin main || return 1
+	if ! git_command -C "$root_dir" merge-base --is-ancestor HEAD FETCH_HEAD; then
+		echo "ERROR: local /docker checkout is ahead of or diverged from origin/main."
 		return 1
 	fi
-	git merge --ff-only FETCH_HEAD || return 1
+	git_command -C "$root_dir" merge --ff-only FETCH_HEAD || return 1
 
-	# iterate over each app directory and run Docker Compose commands
+	# iterate over each app directory and run runtime-appropriate Compose commands
 	for app_dir in "$root_dir"/*/; do
 		[ -d "$app_dir" ] || continue
 		[ -f "$app_dir/compose.yaml" ] || [ -f "$app_dir/compose.yml" ] || continue
@@ -92,7 +143,15 @@ dpull() {
 					*) continue ;;
 				esac
 			else
-				active_services=$(${runtime} ps --filter "label=com.docker.compose.project=$project" --format '{{.ID}}') || return 1
+				if [[ $runtime == podman-rootful ]]; then
+					active_services=$(sudo -n podman ps --filter "label=io.podman.compose.project=$project" --format '{{.ID}}') || return 1
+				else
+					if [[ $runtime == podman ]]; then
+						active_services=$(podman ps --filter "label=io.podman.compose.project=$project" --format '{{.ID}}') || return 1
+					else
+						active_services=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.ID}}') || return 1
+					fi
+				fi
 			fi
 			[ -n "$active_services" ] || continue
 			[ -f .env.vm.local ] && [ -f compose.vm.yaml ] || { echo "ERROR: VM Compose settings missing in $app_dir" >&2; return 1; }
@@ -106,7 +165,11 @@ dpull() {
 		else
 			"${compose_cmd[@]}" pull || return 1
 		fi
-		"${compose_cmd[@]}" build --pull --no-cache || return 1
+		if [ "$runtime" = docker ]; then
+			"${compose_cmd[@]}" build --pull --no-cache || return 1
+		else
+			"${compose_cmd[@]}" build --pull=always --no-cache || return 1
+		fi
 		"${compose_cmd[@]}" up --build -d --remove-orphans || return 1
 	done
 }
