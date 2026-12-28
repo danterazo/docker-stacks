@@ -18,3 +18,4 @@ answer=$(
 
 [ "$answer" = "$expected" ]
 nc -z -w 1 "$address" 53
+command timeout 3 wget -q -Y off -T 2 --spider "http://$address:3000/" >/dev/null 2>&1
