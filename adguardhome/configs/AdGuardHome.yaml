@@ -239,6 +239,9 @@ filtering:
     - domain: mqtt.samskeyti.net
       answer: 192.168.40.203
       enabled: true
+    - domain: health.dns.samskeyti.net
+      answer: 192.0.2.200
+      enabled: true
   safe_fs_patterns:
     - /opt/AdGuardHome/data/userfilters/*
   max_http_size: 256MB

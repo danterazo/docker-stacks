@@ -44,6 +44,24 @@ services:
       retries: 3
       start_period: 10m
 
+  keepalived:
+    image: osixia/keepalived:latest
+    container_name: keepalived
+    restart: always
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_BROADCAST
+      - NET_RAW
+    env_file:
+      - common.env
+      - keepalived.env
+    environment:
+      KEEPALIVED_CONF_TEMPLATE: /etc/keepalived/keepalived.conf.template
+    volumes:
+      - ./keepalived/keepalived.conf.template:/etc/keepalived/keepalived.conf.template:ro
+      - ./keepalived/check-dns.sh:/etc/keepalived/check-dns.sh:ro
+
   # only runs in one LXC
   adguardhome-sync:
     image: ghcr.io/bakito/adguardhome-sync:latest
