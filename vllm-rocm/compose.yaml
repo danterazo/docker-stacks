@@ -116,5 +116,5 @@ networks:
     name: vllm-rocm-net
 
 x-metadata:
-  url: https://vllm.samskeyti.net/
+  url: https://kveikur.ai.samskeyti.net/
   lxc: 150
