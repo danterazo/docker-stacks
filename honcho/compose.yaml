@@ -1,0 +1,167 @@
+services:
+  api:
+    container_name: honcho-api
+    image: ${HONCHO_IMAGE}
+    entrypoint: ["sh", "docker/entrypoint.sh"]
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+      - .secrets
+    environment:
+      CACHE_ENABLED: true
+      CACHE_URL: redis://redis:6379/0?suppress=true
+    ports:
+      - ${HONCHO_API_BIND:-127.0.0.1}:${HONCHO_API_PORT:-8000}:8000/tcp
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - honcho-net
+
+  deriver:
+    container_name: honcho-deriver
+    image: ${HONCHO_IMAGE}
+    entrypoint: ["/app/.venv/bin/python", "-m", "src.deriver"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+      - .secrets
+    environment:
+      CACHE_ENABLED: true
+      CACHE_URL: redis://redis:6379/0?suppress=true
+    networks:
+      - honcho-net
+
+  mcp:
+    container_name: honcho-mcp
+    image: ${HONCHO_MCP_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - .env
+      - .secrets
+    environment:
+      HONCHO_API_URL: http://api:8000
+    ports:
+      - ${HONCHO_MCP_BIND:-127.0.0.1}:${HONCHO_MCP_PORT:-3000}:3000/tcp
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - honcho-net
+
+  embeddings:
+    container_name: honcho-embeddings
+    image: ${LLAMA_CPP_IMAGE}
+    restart: unless-stopped
+    cpus: 8
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8081"
+      - --model
+      - /models/gguf/ggml-org/embeddinggemma-300M-GGUF/embeddinggemma-300M-Q8_0.gguf
+      - --alias
+      - embeddinggemma-300m
+      - --embeddings
+      - --ctx-size
+      - "2048"
+      - --batch-size
+      - "2048"
+      - --ubatch-size
+      - "512"
+      - --threads
+      - "8"
+      - --no-warmup
+    volumes:
+      - /tank/models/language/:/models/:ro
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:8081/health]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - honcho-net
+
+  database:
+    container_name: honcho-database
+    image: ${PGVECTOR_IMAGE}
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200"]
+    env_file:
+      - .secrets
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - honcho-pgdata:/var/lib/postgresql/data/:rw
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - honcho-net
+
+  redis:
+    container_name: honcho-redis
+    image: ${REDIS_IMAGE}
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - honcho-redis-data:/data/:rw
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - honcho-net
+
+networks:
+  honcho-net:
+    name: honcho-net
+
+volumes:
+  honcho-pgdata:
+    name: honcho-pgdata
+  honcho-redis-data:
+    name: honcho-redis-data
+
+x-metadata:
+  url: https://github.com/plastic-labs/honcho
+  lxc: 129
