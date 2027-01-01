@@ -1,6 +1,6 @@
 services:
   llama:
-    container_name: llama-llm
+    container_name: llm
     image: ${LLAMA_IMAGE}
     restart: unless-stopped
     runtime: nvidia
@@ -38,7 +38,7 @@ services:
       - llama-cuda-net
 
   embeddings:
-    container_name: llama-embedding
+    container_name: embedding
     image: ${LLAMA_IMAGE}
     restart: unless-stopped
     runtime: nvidia
