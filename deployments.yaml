@@ -1,8 +1,8 @@
 schema_version: 1
 
 last_updated:
-  date: "2026-12-14"
-  timestamp: "4:13:00 PM"
+  date: "2027-01-01"
+  timestamp: "10:32:41 AM"
 
 cluster:
   entrypoint:
@@ -153,6 +153,13 @@ docker_guests:
     pool: ""
     type: lxc
     tags: [docker, nas]
+  129:
+    hostname: honcho
+    node: kex
+    address: 192.168.30.129
+    pool: dev
+    type: lxc
+    tags: [ai, docker, nas]
   151:
     hostname: llama-cuda
     node: kex
