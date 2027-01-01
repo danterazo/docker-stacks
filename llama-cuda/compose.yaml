@@ -37,6 +37,49 @@ services:
     networks:
       - llama-cuda-net
 
+  embeddings:
+    container_name: llama-embeddings
+    image: ${LLAMA_IMAGE}
+    restart: unless-stopped
+    runtime: nvidia
+    cpus: 2
+    env_file: .env
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8082"
+      - --model
+      - /models/gguf/ggml-org/embeddinggemma-300M-GGUF/embeddinggemma-300M-Q8_0.gguf
+      - --alias
+      - embeddinggemma-300m
+      - --embeddings
+      - --ctx-size
+      - "2048"
+      - --batch-size
+      - "2048"
+      - --ubatch-size
+      - "2048"
+      - --threads
+      - "2"
+      - --n-gpu-layers
+      - "99"
+      - --no-warmup
+    ports:
+      - ${EMBEDDING_PORT}:8082/tcp
+    volumes:
+      - /tank/models/language/:/models/:ro
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:8082/health]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - llama-cuda-net
+
 networks:
   llama-cuda-net:
     name: llama-cuda-net
