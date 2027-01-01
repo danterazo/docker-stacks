@@ -98,7 +98,7 @@ services:
       - --batch-size
       - "2048"
       - --ubatch-size
-      - "512"
+      - "2048"
       - --threads
       - "8"
       - --no-warmup
