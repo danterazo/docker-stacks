@@ -50,6 +50,7 @@ hivenet/machine-config/machine-id
 
 # ignore data backed up elsewhere
 */data/
+/honcho/db/
 immich/redis-data/
 
 # ignore ephemeral folders/files

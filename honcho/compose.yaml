@@ -126,7 +126,7 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-      - honcho-pgdata:/var/lib/postgresql/data/:rw
+      - /docker/honcho/db/postgres/:/var/lib/postgresql/data/:rw
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 5s
@@ -157,8 +157,6 @@ networks:
     name: honcho-net
 
 volumes:
-  honcho-pgdata:
-    name: honcho-pgdata
   honcho-redis-data:
     name: honcho-redis-data
 
