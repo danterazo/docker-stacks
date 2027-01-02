@@ -80,7 +80,7 @@ services:
 
   embeddings:
     container_name: honcho-embeddings
-    image: ${LLAMA_CPP_IMAGE}
+    image: ghcr.io/ggml-org/llama.cpp:server
     restart: unless-stopped
     cpus: 8
     command:
@@ -115,7 +115,7 @@ services:
 
   database:
     container_name: honcho-database
-    image: ${PGVECTOR_IMAGE}
+    image: pgvector/pgvector:pg15
     restart: unless-stopped
     command: ["postgres", "-c", "max_connections=200"]
     env_file:
@@ -138,7 +138,7 @@ services:
 
   redis:
     container_name: honcho-redis
-    image: ${REDIS_IMAGE}
+    image: redis:latest
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
