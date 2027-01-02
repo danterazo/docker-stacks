@@ -1,7 +1,7 @@
 services:
   api:
     container_name: honcho-api
-    image: ${HONCHO_IMAGE}
+    image: ghcr.io/plastic-labs/honcho:latest
     entrypoint: ["sh", "docker/entrypoint.sh"]
     restart: unless-stopped
     depends_on:
@@ -32,7 +32,7 @@ services:
 
   deriver:
     container_name: honcho-deriver
-    image: ${HONCHO_IMAGE}
+    image: ghcr.io/plastic-labs/honcho:latest
     entrypoint: ["/app/.venv/bin/python", "-m", "src.deriver"]
     restart: unless-stopped
     depends_on:
@@ -53,7 +53,7 @@ services:
 
   mcp:
     container_name: honcho-mcp
-    image: ${HONCHO_MCP_IMAGE}
+    image: ghcr.io/plastic-labs/honcho-mcp:latest
     restart: unless-stopped
     depends_on:
       api:
